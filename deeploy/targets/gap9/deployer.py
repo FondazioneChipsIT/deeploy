@@ -10,23 +10,12 @@ the GAP9Bindings transformers.
 
 from collections.abc import Callable
 
-import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDeployer, TopologyOptimizer, \
-    VariableBuffer
+from deeploy import DeploymentPlatform, TopologyOptimizer
 from deeploy.data_types import Pointer
 from deeploy.targets.gap9.bindings import gap9_cluster_transformer, gap9_simple_transformer, gap9_transformer
 from deeploy.targets.pulpopen.deployer import PULPDeployer
-
-# GAP9-specific L3 RAM allocation and loading templates
-_gap9_l3_alloc_template = NodeTemplate("""
-${locPtr} = cl_ram_malloc(${size});
-""")
-
-_gap9_l3_init_template = NodeTemplate("""
-load_file_to_ram(${locPtr}, "${extName}.hex");
-""")
 
 
 class GAP9Deployer(PULPDeployer):
@@ -66,29 +55,3 @@ class GAP9Deployer(PULPDeployer):
         self.transformer = gap9_transformer
         self.cluster_transformer = gap9_cluster_transformer
         self.simple_transformer = gap9_simple_transformer
-
-    def generate_buffer_allocation_code(self) -> str:
-        ret_str = SignPropDeployer.generate_buffer_allocation_code(self)
-
-        l3_file_str = ""
-        l3_const_buffer = [
-            buf for buf in self.ctxt.global_objects.values()
-            if isinstance(buf, VariableBuffer) and buf.extName is not None
-        ]
-
-        # Generate allocation and loading code for each L3 buffer
-        for buf in l3_const_buffer:
-            loc_ptr = str(buf._instance)
-            ext_name = buf.extName
-            size = np.prod(buf.shape) * (buf._type.referenced_type.type_width // 8)
-
-            # Allocate L3 RAM space (for constant buffers only)
-            if isinstance(buf, ConstantBuffer):
-                l3_file_str += _gap9_l3_alloc_template.generate({"locPtr": loc_ptr, "extName": ext_name, "size": size})
-
-            # Load data from ReadFS
-            l3_file_str += _gap9_l3_init_template.generate({"locPtr": loc_ptr, "extName": ext_name, "size": size})
-
-        ret_str = ret_str + l3_file_str
-
-        return ret_str
