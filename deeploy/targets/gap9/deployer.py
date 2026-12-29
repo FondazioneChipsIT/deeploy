@@ -1,12 +1,6 @@
 # SPDX-FileCopyrightText: 2025 ETH Zurich and University of Bologna
 #
 # SPDX-License-Identifier: Apache-2.0
-"""
-GAP9-specific deployer that uses cl_dma.h API.
-
-This deployer extends PULPDeployer to use GAP9-specific DMA (ClDma) via
-the GAP9Bindings transformers.
-"""
 
 import numpy as np
 
@@ -25,15 +19,11 @@ load_file_to_ram(${locPtr}, "${extName}.hex");
 
 class GAP9Deployer(PULPDeployer):
     """
-    GAP9-specific deployer using cl_dma.h API.
+    `PULPDeployer` for GAP9.
 
-    This deployer uses GAP9-specific transformers that employ ClDma (cl_dma.h)
-    instead of the low-level MCHAN API used by PULPDeployer.
-
-    The key differences from PULPDeployer:
-    - DMA: Uses ClDma (PMSIS cl_dma.h) instead of MchanDma (MCHAN hardware API)
-    - L3 RAM: Uses GAP9 APS256XXN OctaSPI RAM accessed via pi_cl_ram_* APIs
-    - File System: Uses ReadFS to load L3 data from flash
+    The GAP9 DMAs come from the bindings. L3 data sits in the APS256XXN
+    OctaSPI RAM, accessed through `pi_cl_ram_*`, and is loaded from
+    flash with ReadFS.
     """
 
     def generate_buffer_allocation_code(self) -> str:

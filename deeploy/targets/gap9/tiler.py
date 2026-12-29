@@ -1,12 +1,7 @@
 # SPDX-FileCopyrightText: 2025 ETH Zurich and University of Bologna
 #
 # SPDX-License-Identifier: Apache-2.0
-"""
-GAP9-specific tiler bindings using ClDma instead of MchanDma.
-
-This module creates GAP9-specific tiling ready bindings that use ClDma
-instead of the low-level MCHAN API.
-"""
+"""Tiling-ready versions of the GAP9 bindings."""
 
 import copy
 
@@ -37,7 +32,6 @@ from deeploy.targets.pulpopen.tile_constraints.softmax_cross_entropy_tile_constr
 from deeploy.targets.pulpopen.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
 from deeploy.tiling import UntiledTileConstraint, tiling_ready_node_bindings
 
-# GAP9-specific tiling ready bindings using ClDma
 gap9_rqs_conv2d_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9_rqs_conv2d_bindings,
                                                                    tile_constraint = RQConv2DTileConstraint())
 

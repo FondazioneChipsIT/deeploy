@@ -99,7 +99,6 @@ gap9_quant_mapper = NodeMapper(QuantParser(), basic_quant_bindings)
 gap9_dequant_mapper = NodeMapper(DequantParser(), basic_dequant_bindings)
 gap9_gemm_dequant_mapper = NodeMapper(PULPGEMMParser(), basic_gemm_bindings)
 
-# GAP9-specific mapping using ClDma
 gap9_mapping = {
     'Conv':
         ConvLayer([gap9_fp_conv2d_mapper, gap9_fp_dw_conv2d_mapper]),

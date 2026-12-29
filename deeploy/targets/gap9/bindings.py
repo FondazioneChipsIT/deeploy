@@ -2,10 +2,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 """
-GAP9-specific bindings using cl_dma.h API instead of low-level MCHAN.
+GAP9 bindings and code transformations.
 
-This module provides GAP9-specific DMA and code transformations that use
-the PMSIS standard cl_dma API for better portability and cleaner code.
+The transformations use the GAP9 DMAs: `GAP9MchanDma` for L2-L1
+transfers and `GAP9L3Dma` for L3-L2 transfers.
 """
 
 import itertools
@@ -41,14 +41,13 @@ from deeploy.targets.pulpopen.type_checkers import PULPConvChecker, PULPLinearCh
     PULPRequantShiftChecker
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
-# GAP9-specific transformer using cl_dma.h API
 gap9_transformer = CodeTransformation([
     TilingVariableReplacement("L1"),
     tiling_call_closure(writeback = False),
     PULPSynchCoresPass(),
     fork_closure(writeback = False, generate_struct = True),
     TilingVariableReplacementUpdate("L1"),
-    PULPClusterTiling("L2", "L1", GAP9MchanDma()),  # Use GAP9MchanDma instead of ClDma
+    PULPClusterTiling("L2", "L1", GAP9MchanDma()),
     ArgumentStructGeneration(),
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
@@ -62,12 +61,11 @@ gap9_transformer = CodeTransformation([
     MemoryManagementGeneration(),
 ])
 
-# GAP9-specific cluster transformer using cl_dma.h API
 gap9_cluster_transformer = CodeTransformation([
     TilingVariableReplacement("L1"),
     tiling_call_closure(writeback = False, generate_struct = True),
     TilingVariableReplacementUpdate("L1"),
-    PULPClusterTiling("L2", "L1", GAP9MchanDma()),  # Use GAP9MchanDma instead of ClDma
+    PULPClusterTiling("L2", "L1", GAP9MchanDma()),
     ArgumentStructGeneration(),
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
@@ -94,11 +92,6 @@ gap9_skip_transformer = CodeTransformation(
      MemoryPassthroughGeneration("L.*"),
      MemoryPassthroughGeneration(),
      FutureGeneration()])
-
-# ===============================================================================
-# GAP9-specific bindings using ClDma instead of MchanDma
-# All bindings below use GAP9Transformer or GAP9ClusterTransformer
-# ===============================================================================
 
 gap9_dma_slice_bindings = [
     AutoFutureBinding(
