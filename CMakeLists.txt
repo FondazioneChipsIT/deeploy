@@ -228,7 +228,7 @@ if(platform STREQUAL Siracusa OR platform STREQUAL Siracusa_w_neureka OR platfor
   message(STATUS "")
 
   add_subdirectory(stdlib_kernels)
-  add_subdirectory(TargetLibraries/PULPOpen)
+  add_subdirectory(TargetLibraries/pulp/pulpopen)
   target_include_directories(deeploypulp PUBLIC stdlib_kernels/inc)
 
   add_subdirectory(DeeployTest)
@@ -251,7 +251,7 @@ if(platform STREQUAL GAP9)
   add_subdirectory(stdlib_kernels)
   add_subdirectory(DeeployTest)
   setupos(${TESTNAME})
-  add_subdirectory(TargetLibraries/GAP9)
+  add_subdirectory(TargetLibraries/pulp/gap9)
   target_include_directories(deeploygap9 PUBLIC stdlib_kernels/inc)
 
   target_link_libraries(deeploylib INTERFACE deeploystdlib deeploygap9)

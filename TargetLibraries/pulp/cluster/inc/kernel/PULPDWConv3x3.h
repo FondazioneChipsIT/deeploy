@@ -13,7 +13,7 @@
  * Shape-specialised 3x3 / stride 1 / pad 1 depthwise convolution. Same
  * signature as pulp_nn_depthwise_u8_u8_i8, to which it falls back for every
  * other shape, so the code generator only has to change the emitted name.
- * See TargetLibraries/PULPOpen/src/PULPDWConv3x3.c for the rationale.
+ * See TargetLibraries/pulp/cluster/src/PULPDWConv3x3.c for the rationale.
  */
 void DeeployPULP_DW_Conv2d_3x3_u8_u8_i8(
     uint8_t *pIn, uint8_t *pIm2ColBuffer, int8_t *pBias, uint8_t *pOut,

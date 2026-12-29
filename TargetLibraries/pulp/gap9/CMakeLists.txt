@@ -6,16 +6,14 @@ file(GLOB_RECURSE SOURCES
   "src/**"
 )
 
-# RW: Include PULPOpen sources but exclude dory_mem related files
-file(GLOB_RECURSE PULPOPEN_SOURCES "../PULPOpen/src/**")
-list(FILTER PULPOPEN_SOURCES EXCLUDE REGEX ".*dory_mem.*")
-list(APPEND SOURCES ${PULPOPEN_SOURCES})
+file(GLOB_RECURSE PULP_CLUSTER_SOURCES "../cluster/src/**")
+list(APPEND SOURCES ${PULP_CLUSTER_SOURCES})
 
 add_deeploy_library(deeploygap9 STATIC ${SOURCES})
 target_include_directories(deeploygap9
   PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/inc
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/inc
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/inc
 )
 
 target_compile_options(deeploygap9 PUBLIC
@@ -37,12 +35,12 @@ target_link_libraries(deeploygap9 PUBLIC pmsis)
 # default -Os). Conv / depthwise-conv / Gemm dominate GAP9 inference cycles;
 # -O3 turns on the RISC-V (XpulpV2) hardware loops on their tight inner loops.
 set(_KERNEL_O3_FILES
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/Convolution_fp32.c
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/DWConvolution_fp32.c
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/Gemm.c
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/PULPDWConv3x3.c
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/PULPPWConv1x1.c
-  ${CMAKE_CURRENT_LIST_DIR}/../PULPOpen/src/PULPStemConv3x3.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/Convolution_fp32.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/DWConvolution_fp32.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/Gemm.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/PULPDWConv3x3.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/PULPPWConv1x1.c
+  ${CMAKE_CURRENT_LIST_DIR}/../cluster/src/PULPStemConv3x3.c
 )
 set_source_files_properties(${_KERNEL_O3_FILES} PROPERTIES COMPILE_OPTIONS "-O3")
 
@@ -85,7 +83,7 @@ if(NOT USE_PREBUILT_PULPNN)
   # Build pulp-nn from source
   message(STATUS "[Deeploy GAP9] Building pulp-nn-mixed from source")
 
-  add_subdirectory(../third_party/pulp-nn-mixed ${CMAKE_CURRENT_BINARY_DIR}/pulp-nn-mixed)
+  add_subdirectory(../../third_party/pulp-nn-mixed ${CMAKE_CURRENT_BINARY_DIR}/pulp-nn-mixed)
 
   #RW: GCC not recognizing -Wno-typedef-redefinition defined in PULP-NN CMakelist
   target_compile_options(pulp-nn-mixed PRIVATE -Wno-error)
