@@ -73,13 +73,7 @@ class PULPDeployer(SignPropDeployer):
     def bind(self) -> bool:
         # LMACAN: THIS IS A STOP GAP SOLUTION. DONT REUSE. I MEAN IT. I WILL FIND YOU.
         self.annotate_n_cores()
-
-        # SCHEREMO: THIS IS A STOP GAP SOLUTION. DONT REUSE. I MEAN IT. I WILL FIND YOU.
-        if not super().bind():
-            return False
-
-        self.ctxt.hoist_global_definition("cluster_dev", "extern struct pi_device cluster_dev;")
-        return True
+        return super().bind()
 
     def _l3_const_buffer(self) -> list[VariableBuffer]:
         return [

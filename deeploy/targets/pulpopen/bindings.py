@@ -38,17 +38,6 @@ from deeploy.targets.pulpopen.type_checkers import PULPConvChecker, PULPLinearCh
     PULPRequantShiftChecker
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
-_cluster_entry_closure_call_template = NodeTemplate("""
-// ${closureName} CLOSURE CALL
-static struct pi_cluster_task cluster_task;
-
-pi_cluster_task(&cluster_task, ${closureName}, &${closureStructArgName});
-cluster_task.stack_size = 5000;
-cluster_task.slave_stack_size = 3800;
-pi_cluster_send_task_to_cl(&cluster_dev, &cluster_task);
-//pi_cluster_close(&cluster_dev);
-""")
-
 _cluster_fork_closure_call_template = NodeTemplate("""
 pi_cl_team_fork(NUM_CORES, (void*)${closureName}, &${closureStructArgName});
 """)
@@ -60,9 +49,6 @@ skip_transformer = CodeTransformation(
      FutureGeneration()])
 
 function_call_closure = partial(ClosureGeneration, closure_suffix = "_closure")
-cluster_closure = partial(ClosureGeneration,
-                          closure_suffix = "_cluster_entry",
-                          closure_call_template = _cluster_entry_closure_call_template)
 fork_closure = partial(ClosureGeneration,
                        closure_suffix = "_cluster_fork",
                        closure_call_template = _cluster_fork_closure_call_template)
@@ -73,11 +59,6 @@ fork_closure = partial(ClosureGeneration,
                        closure_suffix = "_cluster_fork",
                        closure_call_template = _cluster_fork_closure_call_template)
 
-memory_aware_cluster_closure = partial(MemoryAwareClosureGeneration,
-                                       closure_suffix = "_cluster_entry",
-                                       closure_call_template = _cluster_entry_closure_call_template,
-                                       start_region = "L2",
-                                       end_region = "L1")
 memory_aware_function_call_closure = partial(MemoryAwareClosureGeneration,
                                              closure_suffix = "_closure",
                                              start_region = "L2",
