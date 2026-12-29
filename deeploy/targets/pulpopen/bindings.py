@@ -54,10 +54,6 @@ fork_closure = partial(ClosureGeneration,
                        closure_call_template = _cluster_fork_closure_call_template)
 
 tiling_call_closure = partial(ClosureGeneration, closure_suffix = "_tiling_closure")
-function_call_closure = partial(ClosureGeneration, closure_suffix = "_closure")
-fork_closure = partial(ClosureGeneration,
-                       closure_suffix = "_cluster_fork",
-                       closure_call_template = _cluster_fork_closure_call_template)
 
 memory_aware_function_call_closure = partial(MemoryAwareClosureGeneration,
                                              closure_suffix = "_closure",
