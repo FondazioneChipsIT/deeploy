@@ -21,7 +21,6 @@ from deeploy.stdlib.type_checkers import AddChecker, BatchNormChecker, ConcatChe
     RQHardswishChecker, SGDChecker, SliceChecker, SoftmaxChecker, SoftmaxCrossEntropyLossChecker, TransposeChecker
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_l3_tiling import PULPL3Tiling
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_microbenchmark import PULPMicrobenchmark
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
 from deeploy.targets.pulpopen.data_types import pulp_dma_future
@@ -84,7 +83,7 @@ fork_transformer = CodeTransformation([
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
     memory_aware_function_call_closure(writeback = False, generate_struct = True),
-    PULPL3Tiling("L3", "L2", l3_dma_hack),
+    PULPClusterTiling("L3", "L2", l3_dma_hack),
     PULPProfileUntiled(),
     ArgumentStructGeneration(),
     l3_memory_aware_function_call_closure(writeback = False),
@@ -103,7 +102,7 @@ cluster_transformer = CodeTransformation([
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
     memory_aware_function_call_closure(writeback = False, generate_struct = True),
-    PULPL3Tiling("L3", "L2", l3_dma_hack),
+    PULPClusterTiling("L3", "L2", l3_dma_hack),
     PULPProfileUntiled(),
     ArgumentStructGeneration(),
     l3_memory_aware_function_call_closure(writeback = False),

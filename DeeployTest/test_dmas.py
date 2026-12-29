@@ -30,7 +30,6 @@ from deeploy.targets.pulpopen.bindings import \
     memory_aware_function_call_closure as pulp_memory_aware_function_call_closure
 from deeploy.targets.pulpopen.bindings import tiling_call_closure as pulp_tiling_call_closure
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_l3_tiling import PULPL3Tiling
 from deeploy.targets.pulpopen.dma.l3_dma import L3Dma, l3_dma_hack
 from deeploy.targets.pulpopen.dma.mchan_dma import MchanDma
 from deeploy.targets.snitch.bindings import memory_aware_function_call_closure, tiling_call_closure
@@ -140,12 +139,12 @@ def setup_dma_deployer(dma_type: str, input_shape: tuple, tile_shape: tuple, nod
             MemoryManagementGeneration(),
         ])
     elif dma_type == "L3Dma":
-        # L3Dma uses PULPL3Tiling and L3MemoryAwareFunctionCallClosure
+        # L3Dma uses PULPClusterTiling and l3_memory_aware_function_call_closure
         transformer = CodeTransformation([
             TilingVariableReplacement(target_memory),
             pulp_tiling_call_closure(writeback = False, generate_struct = True),
             TilingVariableReplacementUpdate(target_memory),
-            PULPL3Tiling("L3", "L2", l3_dma_hack),
+            PULPClusterTiling("L3", "L2", l3_dma_hack),
             ArgumentStructGeneration(),
             l3_memory_aware_function_call_closure(writeback = False),
             MemoryManagementGeneration("L2"),

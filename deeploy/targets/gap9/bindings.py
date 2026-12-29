@@ -29,7 +29,6 @@ from deeploy.targets.pulpopen.bindings import fork_closure, l3_memory_aware_func
     memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_l3_tiling import PULPL3Tiling
 from deeploy.targets.pulpopen.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
 from deeploy.targets.pulpopen.data_types import pulp_dma_future
 from deeploy.targets.pulpopen.templates import conv_template, dma_slice_template, float_add_template, \
@@ -54,7 +53,7 @@ gap9_transformer = CodeTransformation([
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
     memory_aware_function_call_closure(writeback = False, generate_struct = True),
-    PULPL3Tiling("L3", "L2", gap9_l3_dma_hack),  # Use GAP9-specific L3 DMA
+    PULPClusterTiling("L3", "L2", gap9_l3_dma_hack),  # Use GAP9-specific L3 DMA
     PULPProfileUntiled(),
     ArgumentStructGeneration(),
     l3_memory_aware_function_call_closure(writeback = False),
@@ -73,7 +72,7 @@ gap9_cluster_transformer = CodeTransformation([
     MemoryManagementGeneration("L1"),
     TilingVariableReplacement("L2"),
     memory_aware_function_call_closure(writeback = False, generate_struct = True),
-    PULPL3Tiling("L3", "L2", gap9_l3_dma_hack),  # Use GAP9-specific L3 DMA
+    PULPClusterTiling("L3", "L2", gap9_l3_dma_hack),  # Use GAP9-specific L3 DMA
     PULPProfileUntiled(),
     ArgumentStructGeneration(),
     l3_memory_aware_function_call_closure(writeback = False),
