@@ -67,16 +67,21 @@ deeploy
 	├── targets
 		├── chimera
 		├── cortexm
-		├── gap9
 		├── generic
 		├── mempool
-		├── neureka
-		├── pulpopen
+		├── pulp
+			├── cluster
+			├── gap9
+			├── neureka
+			├── pulpopen
+			└── soc
 		├── snitch
 		├── softhier
 		├── xdna2
 		└── xheep
 ```
+
+The `pulp` folder groups the PULP family. `cluster` holds the parts that run on the PULP cluster (parsers, layers, type checkers, templates, tile constraints and passes), and `soc` the parts of the SoC around it (DMA, data types, buffers and memory templates). `pulpopen` and `gap9` are platforms built from them, and `neureka` adds the Neureka accelerator to Siracusa.
 
 Each of these target folders is internally structured as follows:
 
@@ -84,18 +89,16 @@ Each of these target folders is internally structured as follows:
 deeploy
 ├── deeploy
 	├── targets
-		├── pulpopen
+		├── snitch
 			├── bindings.py
 			├── data_types.py
 			├── deployer.py
-			├── layers.py
 			├── parsers.py
 			├── platform.py
-			├── type_checkers.py
 			├── tiler.py
+			├── dma
 			├── tile_constraints
 			├── code_transformation_passes
-			├── topology_optimization_passes
 			└── templates
 ```
 
@@ -125,7 +128,11 @@ deeploy
 ├── stdlib_kernels
 └── TargetLibraries
 	├── Generic
-	├── PULPOpen
+	├── pulp
+		├── cluster
+		├── gap9
+		├── pulpopen
+		└── soc
 	└── ...
 ```
 
@@ -134,3 +141,4 @@ deeploy
     - The reference kernels (`deeploystdlib`). Their umbrella header `DeeployBasicMath.h` includes the common headers and every kernel header.
     - The `deeploy-core` wheel ships the folder as `deeploy.stdlib.kernels`. Outside the repository, `importlib.resources.files("deeploy.stdlib.kernels")` gives the folder to pass to CMake's `add_subdirectory`. Some kernels call the C math library, which the project links itself (e.g. `m` with GCC on Linux), as each platform in this repository does.
 - `TargetLibraries/<Platform>` holds the platform's own kernels and hooks. Its umbrella header (e.g. `DeeployPULPMath.h`) includes `DeeployBasicMath.h`, or only `deeploy/runtime.h` if the platform calls no reference kernel. Generic and X-HEEP have no umbrella header and include `DeeployBasicMath.h` directly.
+- `TargetLibraries/pulp` follows the layout of `deeploy/targets/pulp`. `cluster` holds the cluster kernels and the umbrella header `DeeployPULPMath.h`, and `soc` the SoC memory and DMA code. `pulpopen` builds the PULP-Open library from `cluster` and `soc`. `gap9` builds the GAP9 library from `cluster` and its own SoC code.

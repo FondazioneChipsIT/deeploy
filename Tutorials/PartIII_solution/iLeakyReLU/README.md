@@ -16,9 +16,9 @@ end-to-end, and unblock students who get stuck.
 | `iLeakyReLU.h` | Kernel header |
 | `iLeakyReLU.c` | Scalar baseline kernel (Step 3) |
 | `iLeakyReLU_simd.c` | XPULP SIMD kernel (Step 6b) |
-| `iLeakyReLUParser.py` | Full parser class for `deeploy/targets/pulpopen/parsers.py` |
-| `i_leaky_relu_template.py` | Full Mako template for `deeploy/targets/pulpopen/templates/` |
-| `i_leaky_relu_tile_constraint.py` | Full tile + perf constraint for `deeploy/targets/pulpopen/tile_constraints/` |
+| `iLeakyReLUParser.py` | Full parser class for `deeploy/targets/pulp/cluster/parsers.py` |
+| `i_leaky_relu_template.py` | Full Mako template for `deeploy/targets/pulp/cluster/templates/` |
+| `i_leaky_relu_tile_constraint.py` | Full tile + perf constraint for `deeploy/targets/pulp/cluster/tile_constraints/` |
 | `iLeakyReLU-core.patch` | The edits that wire the op into `parsers.py`, `bindings.py`, `tiler.py`, `platform.py` and `DeeployPULPMath.h` |
 | `deploy.sh` | One-shot script that copies the kernel/template/constraint into the live tree and applies `iLeakyReLU-core.patch` with `git apply` |
 
@@ -103,8 +103,8 @@ re-deploy from scratch.
 `deploy.sh` modifies these files in the live tree. They are NOT
 duplicated here, i.e. `deploy.sh` is the source of truth.
 
-- `deeploy/targets/pulpopen/parsers.py`: appends `iLeakyReLUParser` and imports `numpy` and `NodeParser`
-- `deeploy/targets/pulpopen/bindings.py`: appends `pulp_i_leaky_relu_bindings`
-- `deeploy/targets/pulpopen/tiler.py`: appends `pulp_i_leaky_relu_tiling_ready_bindings`
-- `deeploy/targets/pulpopen/platform.py`: adds parser/layer imports, mapper, and `pulp_mapping` entry
-- `TargetLibraries/PULPOpen/inc/DeeployPULPMath.h`: adds the kernel include
+- `deeploy/targets/pulp/cluster/parsers.py`: appends `iLeakyReLUParser` and imports `numpy` and `NodeParser`
+- `deeploy/targets/pulp/pulpopen/bindings.py`: appends `pulp_i_leaky_relu_bindings`
+- `deeploy/targets/pulp/pulpopen/tiler.py`: appends `pulp_i_leaky_relu_tiling_ready_bindings`
+- `deeploy/targets/pulp/pulpopen/platform.py`: adds parser/layer imports, mapper, and `pulp_mapping` entry
+- `TargetLibraries/pulp/cluster/inc/DeeployPULPMath.h`: adds the kernel include

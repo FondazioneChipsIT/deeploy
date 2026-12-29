@@ -5,7 +5,7 @@
 # Mako template that emits the call to the PULP iLeakyReLU C kernel.
 #
 # Drop this file into:
-#   deeploy/targets/pulpopen/templates/i_leaky_relu_template.py
+#   deeploy/targets/pulp/cluster/templates/i_leaky_relu_template.py
 # ----------------------------------------------------------------------
 # SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
 #

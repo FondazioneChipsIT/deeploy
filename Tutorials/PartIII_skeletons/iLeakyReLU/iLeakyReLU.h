@@ -2,7 +2,7 @@
  * Title:        iLeakyReLU.h  (SoCDAML Part III - Step 3, provided)
  *
  * Header for the iLeakyReLU PULP kernel.
- * Drop into: TargetLibraries/PULPOpen/inc/kernel/iLeakyReLU.h
+ * Drop into: TargetLibraries/pulp/cluster/inc/kernel/iLeakyReLU.h
  * and add `#include "kernel/iLeakyReLU.h"` to DeeployPULPMath.h.
  * ===================================================================== */
 /* SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna

@@ -25,10 +25,10 @@ if [ ! -f "$PATCH" ]; then
 fi
 # The exact files the patch touches, read out of the patch itself
 PATCHED_FILES="$(git -C "$ROOT" apply --numstat "$PATCH" | cut -f3 | paste -sd' ')"
-TEMPLATES_DIR="$ROOT/deeploy/targets/pulpopen/templates"
-TILECONSTR_DIR="$ROOT/deeploy/targets/pulpopen/tile_constraints"
-KERNEL_SRC_DIR="$ROOT/TargetLibraries/PULPOpen/src"
-KERNEL_INC_DIR="$ROOT/TargetLibraries/PULPOpen/inc/kernel"
+TEMPLATES_DIR="$ROOT/deeploy/targets/pulp/cluster/templates"
+TILECONSTR_DIR="$ROOT/deeploy/targets/pulp/cluster/tile_constraints"
+KERNEL_SRC_DIR="$ROOT/TargetLibraries/pulp/cluster/src"
+KERNEL_INC_DIR="$ROOT/TargetLibraries/pulp/cluster/inc/kernel"
 TESTS_DIR="$ROOT/DeeployTest/Tests/Kernels/Integer/LeakyReLU/Regular"
 TEST_ARTIFACTS="network.onnx inputs.npz outputs.npz"
 

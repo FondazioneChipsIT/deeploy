@@ -3,13 +3,13 @@
 #
 # SoCDAML Part III - TA reference solution.
 # Parser for the iLeakyReLU op. Appended to:
-#   deeploy/targets/pulpopen/parsers.py
+#   deeploy/targets/pulp/cluster/parsers.py
 # ----------------------------------------------------------------------
 # SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# (pulpopen/parsers.py needs these imports; the patch adds numpy
+# (pulp/cluster/parsers.py needs these imports; the patch adds numpy
 #  and NodeParser: import numpy as np; import onnx_graphsurgeon as gs;
 #  from deeploy import NetworkContext, NodeParser)
 

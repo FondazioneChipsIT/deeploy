@@ -17,7 +17,7 @@
  *
  * For the lab we assume `mul == 1` (the generator picks mul=1, shift=3).
  *
- * Drop into: TargetLibraries/PULPOpen/src/iLeakyReLU.c (overwrite scalar)
+ * Drop into: TargetLibraries/pulp/cluster/src/iLeakyReLU.c (overwrite scalar)
  * ===================================================================== */
 /* SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
  *

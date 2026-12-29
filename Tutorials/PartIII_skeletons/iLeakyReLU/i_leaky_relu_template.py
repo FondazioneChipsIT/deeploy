@@ -2,7 +2,7 @@
 # File: i_leaky_relu_template.py  (SoCDAML Part III - Step 4 skeleton)
 #
 # Drop this file into:
-#   deeploy/targets/pulpopen/templates/i_leaky_relu_template.py
+#   deeploy/targets/pulp/cluster/templates/i_leaky_relu_template.py
 # ----------------------------------------------------------------------
 # SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
 #

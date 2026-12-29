@@ -42,6 +42,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - REFACTOR: the wheel ships the stdlib kernels [#237](https://github.com/pulp-platform/Deeploy/pull/237)
 - Fix the deployer's ignored name [#240](https://github.com/pulp-platform/Deeploy/pull/240)
 - Remove dead and duplicate code in PULP and the stdlib [#NNN](https://github.com/pulp-platform/Deeploy/pull/NNN)
+- REFACTOR: PULP family under `deeploy/targets/pulp` and `TargetLibraries/pulp` [#MMM](https://github.com/pulp-platform/Deeploy/pull/MMM)
 
 ### Added
 - tests for Regular and DW Conv2D with 3x3 kernel
@@ -137,6 +138,8 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - **Breaking:** `TargetLibraries/Generic` is split. Everything moves to `stdlib_kernels/`: the common headers of the reference templates and kernels (types, macros, `SINGLE_CORE` defaults, hook declarations) are the header-only `deeployruntime`, included as `deeploy/runtime.h`; the kernels and the `PrintMatrix_*`/`PrintArray_*` helpers are `deeploystdlib` (formerly `deeploybasic`). Each platform defines `deeploy_malloc`, `deeploy_free` and `deeploy_log` in its own `utils.c`, and `DEEPLOY_GENERIC_PLATFORM` is gone
 - Chimera and SoftHier link only `deeployruntime`; SoftHier's generated code includes `DeeploySoftHierMath.h` instead of `DeeployBasicMath.h`
 - PULPOpen's `GatherTileConstraint` and `MatMulTileConstraint` moved to `deeploy.stdlib.tile_constraints`, so Snitch no longer imports PULPOpen
+- **Breaking:** the PULP targets moved under `deeploy.targets.pulp`. PULPOpen's parsers, layers, type checkers, templates, tile constraints and passes are `deeploy.targets.pulp.cluster`. Its DMA, data types, buffers and memory templates (`allocate`, `free`, `dma_slice`) are `deeploy.targets.pulp.soc`; the buffers moved from `platform.py` to `buffers.py`. The rest of PULPOpen (bindings, tiler, platform, deployer), GAP9 and Neureka are `deeploy.targets.pulp.pulpopen`, `deeploy.targets.pulp.gap9` and `deeploy.targets.pulp.neureka`.
+- **Breaking:** the PULP C libraries moved under `TargetLibraries/pulp`. The cluster kernels and headers are in `cluster`, and the SoC memory and DMA code (`dory_mem`, the MCHAN headers) in `soc`. `TargetLibraries/PULPOpen` and `TargetLibraries/GAP9` are `pulpopen` and `gap9`. GAP9 compiles only the cluster sources, no longer PULPOpen's copy of `utils.c`
 
 ### Fixed
 - Reject non-finite outputs in the PULPOpen/Siracusa floating-point test comparison.
@@ -190,6 +193,8 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - pre-commit no longer skips files with "runtime" in their name, only `runtime` folders.
 - Moved setuptools minimum from 42 to 77, which is the first version that accepts `pyproject.toml`'s `license = "Apache-2.0"`.
 - A deployer's `name` now prefixes the generated global names (buffers and the I/O arrays). The deployers created their `NetworkContext` without it, so every network was named `DeeployNetwork`, and the Pow template wrote the `DeeployNetwork_` prefix itself. `NetworkContext` rejects a name that is not a C identifier.
+- The Part III lab's `iLeakyReLU-core.patch` applies cleanly again. Its `parsers.py` hunk no longer matched, so `deploy.sh` only got through with its `--3way` fallback.
+- The debugging guide points to `fork_transformer` in `bindings.py`, where it is defined, instead of `platform.py`.
 
 ### Removed
 - removed experimental `enable3x3` flag, from Neureka Engine. Now, 3x3 mode is enabled by default.

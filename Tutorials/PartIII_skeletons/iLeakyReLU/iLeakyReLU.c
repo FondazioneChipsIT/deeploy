@@ -10,7 +10,7 @@
  *   - Cast in[i] to int32_t before the multiply to avoid 8-bit overflow.
  *   - Cast the final result back to int8_t before storing.
  *
- * Drop into: TargetLibraries/PULPOpen/src/iLeakyReLU.c
+ * Drop into: TargetLibraries/pulp/cluster/src/iLeakyReLU.c
  * ===================================================================== */
 /* SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
  *

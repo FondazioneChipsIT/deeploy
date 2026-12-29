@@ -50,7 +50,7 @@ To use these transformations, add them to the code transformation pipeline in yo
         PrintOutputGeneration()
     ])
 
-For memory-aware platforms, use the memory-aware transformations instead. For example, extend ``fork_transformer`` in ``deeploy/targets/pulpopen/platform.py``:
+For memory-aware platforms, use the memory-aware transformations instead. For example, extend ``fork_transformer`` in ``deeploy/targets/pulp/pulpopen/bindings.py``:
 
 .. code-block:: python
 

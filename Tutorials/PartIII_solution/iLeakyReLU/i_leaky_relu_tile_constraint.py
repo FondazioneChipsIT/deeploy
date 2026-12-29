@@ -5,7 +5,7 @@
 # Tiling + performance constraint for the iLeakyReLU op.
 #
 # Drop this file into:
-#   deeploy/targets/pulpopen/tile_constraints/i_leaky_relu_tile_constraint.py
+#   deeploy/targets/pulp/cluster/tile_constraints/i_leaky_relu_tile_constraint.py
 # ----------------------------------------------------------------------
 # SPDX-FileCopyrightText: 2026 ETH Zurich and University of Bologna
 #

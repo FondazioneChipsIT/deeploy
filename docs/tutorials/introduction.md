@@ -381,7 +381,7 @@ With `mul=1, shift=3` you get a slope of $\alpha \approx 0.125$, which is close 
 
 A starting kit lives under `Tutorials/PartIII_skeletons/iLeakyReLU/`. Each file contains the surrounding boilerplate plus `TODO(student)` markers. You'll fill the blanks **in place** (no need to copy them anywhere yet). In the steps below, each file then gets *installed* into a specific location in the live source tree (every skeleton's header comment names that destination). If you get stuck, the full reference is in `Tutorials/PartIII_solution/iLeakyReLU/`. We rely on your independence, and only peek **after** you've tried. Otherwise you won't have any learning effect.
 
-> ✅ **Task:** Open every file in `Tutorials/PartIII_skeletons/iLeakyReLU/` and read its header comment. Note where each one will eventually be installed (e.g. parser → `deeploy/targets/pulpopen/parsers.py`, kernel → `TargetLibraries/PULPOpen/src/`). Don't edit anything yet. Just get an idea of how operators are structured in Deeploy.
+> ✅ **Task:** Open every file in `Tutorials/PartIII_skeletons/iLeakyReLU/` and read its header comment. Note where each one will eventually be installed (e.g. parser → `deeploy/targets/pulp/cluster/parsers.py`, kernel → `TargetLibraries/pulp/cluster/src/`). Don't edit anything yet. Just get an idea of how operators are structured in Deeploy.
 
 ### Step 1: Generate the ONNX graph + golden values
 
@@ -398,7 +398,7 @@ cp network.onnx inputs.npz outputs.npz ../../../DeeployTest/Tests/Kernels/Intege
 
 ### Step 2: Write the parser
 
-Open `iLeakyReLUParser.py` and fill in `parse_node` (validate attrs + inputs) and `parse_node_ctxt` (extract input/output tensor names and `size`). Paste the finished class into `deeploy/targets/pulpopen/parsers.py`, and extend that file's imports with `import numpy as np` and `NodeParser` (`from deeploy import NetworkContext, NodeParser`).
+Open `iLeakyReLUParser.py` and fill in `parse_node` (validate attrs + inputs) and `parse_node_ctxt` (extract input/output tensor names and `size`). Paste the finished class into `deeploy/targets/pulp/cluster/parsers.py`, and extend that file's imports with `import numpy as np` and `NodeParser` (`from deeploy import NetworkContext, NodeParser`).
 
 A parser should also refuse attributes your kernels can't implement, so the build fails instead of producing wrong results on the device. Reject `mul != 1` (the SIMD kernel has no per-lane multiply) and any `shift` outside `[0, 8)` (it shifts 8-bit `v4s` lanes).
 
@@ -426,18 +426,18 @@ int32_t lo = (mul * x) >> shift;
 pOut[i]    = (int8_t)((x >= 0) ? x : lo);
 ```
 
-Drop the finished `.c` into `TargetLibraries/PULPOpen/src/`. Drop the header (`iLeakyReLU.h`, already complete) into `TargetLibraries/PULPOpen/inc/kernel/`. Then add **one line** to `TargetLibraries/PULPOpen/inc/DeeployPULPMath.h`:
+Drop the finished `.c` into `TargetLibraries/pulp/cluster/src/`. Drop the header (`iLeakyReLU.h`, already complete) into `TargetLibraries/pulp/cluster/inc/kernel/`. Then add **one line** to `TargetLibraries/pulp/cluster/inc/DeeployPULPMath.h`:
 ```c
 #include "kernel/iLeakyReLU.h"
 ```
 
-> ⚠️ The PULPOpen CMakeLists auto-globs `src/**`, so you don't need to touch it. You **do** need that aggregator include in `DeeployPULPMath.h` though.
+> ⚠️ The PULPOpen CMakeLists auto-globs `TargetLibraries/pulp/cluster/src/**`, so you don't need to touch it. You **do** need that aggregator include in `DeeployPULPMath.h` though.
 
 ### Step 4: Template, binding, mapper
 
 Three small pieces wire the parser to the kernel.
 
-**1. Template.** Fill in the Mako body of `i_leaky_relu_template.py` so it emits a single call to your C kernel. Drop the finished file into `deeploy/targets/pulpopen/templates/`. Pattern to copy: `deeploy/targets/pulpopen/templates/i_softmax_template.py`.
+**1. Template.** Fill in the Mako body of `i_leaky_relu_template.py` so it emits a single call to your C kernel. Drop the finished file into `deeploy/targets/pulp/cluster/templates/`. Pattern to copy: `deeploy/targets/pulp/cluster/templates/i_softmax_template.py`.
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
@@ -452,14 +452,14 @@ Three small pieces wire the parser to the kernel.
 
 </details>
 
-**2. Binding.** In `deeploy/targets/pulpopen/bindings.py`, define a `pulp_i_leaky_relu_bindings` list. A binding is a 3-tuple of *(TypeChecker, Template, CodeTransformation)*. For our `int8 → int8` op, reuse `GELUChecker` (same `int8 → int8` signature, and it propagates signedness) and `fork_transformer` (forks the kernel call across the 8 cluster cores). Also add the matching import for your template.
+**2. Binding.** In `deeploy/targets/pulp/pulpopen/bindings.py`, define a `pulp_i_leaky_relu_bindings` list. A binding is a 3-tuple of *(TypeChecker, Template, CodeTransformation)*. For our `int8 → int8` op, reuse `GELUChecker` (same `int8 → int8` signature, and it propagates signedness) and `fork_transformer` (forks the kernel call across the 8 cluster cores). Also add the matching import for your template.
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
- > Near the other `from deeploy.targets.pulpopen.templates import` line, add:
+ > Near the other `from deeploy.targets.pulp.cluster.templates import` line, add:
  > ```python
- > from deeploy.targets.pulpopen.templates import i_leaky_relu_template
+ > from deeploy.targets.pulp.cluster.templates import i_leaky_relu_template
  > ```
  > Then append the binding list:
  > ```python
@@ -474,16 +474,16 @@ Three small pieces wire the parser to the kernel.
 
 </details>
 
-**3. Mapper.** In `deeploy/targets/pulpopen/platform.py`, define `i_leaky_relu_mapper` (a `NodeMapper` that pairs your parser with the binding list) and register the ONNX op name in `pulp_mapping`. Reuse `iHardswishLayer` (a trivial `ONNXLayer` that does no extra shape/cost work, i.e. same shape as ours).
+**3. Mapper.** In `deeploy/targets/pulp/pulpopen/platform.py`, define `i_leaky_relu_mapper` (a `NodeMapper` that pairs your parser with the binding list) and register the ONNX op name in `pulp_mapping`. Reuse `iHardswishLayer` (a trivial `ONNXLayer` that does no extra shape/cost work, i.e. same shape as ours).
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
  > Imports near the existing Hardswish ones:
  > ```python
- > from deeploy.targets.pulpopen.parsers import iLeakyReLUParser   # add to the list
+ > from deeploy.targets.pulp.cluster.parsers import iLeakyReLUParser   # add to the list
  > from deeploy.stdlib.layers import iHardswishLayer            # already imported
- > from deeploy.targets.pulpopen.bindings import pulp_i_leaky_relu_bindings  # add to the list
+ > from deeploy.targets.pulp.pulpopen.bindings import pulp_i_leaky_relu_bindings  # add to the list
  > ```
  > ⚠️ All three imports are required. The parser import in particular is easy to
  > miss because `platform.py` pulls the PULP parsers in via a single wrapped
@@ -512,16 +512,16 @@ Do you observe any mismatches? How many cycles does the execution take?
 
 Open `i_leaky_relu_tile_constraint.py`. It already subclasses `UnaryTileConstraint`, so the geometry (input dim == output dim per axis) and the schedule serializer come for free. Leave the body empty for now (the performance constraint comes in Step 6a).
 
-Drop the file into `deeploy/targets/pulpopen/tile_constraints/`. Then **register the tiling-ready binding** in `deeploy/targets/pulpopen/tiler.py`: wrap your binding list with `tiling_ready_node_bindings(...)` so Deeploy knows which constraint to apply, and finally update the mapper in `platform.py` to use the tiling-ready variant.
+Drop the file into `deeploy/targets/pulp/cluster/tile_constraints/`. Then **register the tiling-ready binding** in `deeploy/targets/pulp/pulpopen/tiler.py`: wrap your binding list with `tiling_ready_node_bindings(...)` so Deeploy knows which constraint to apply, and finally update the mapper in `platform.py` to use the tiling-ready variant.
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
  > In `tiler.py`, add the imports near the other tile-constraint imports:
  > ```python
- > from deeploy.targets.pulpopen.tile_constraints.i_leaky_relu_tile_constraint \
+ > from deeploy.targets.pulp.cluster.tile_constraints.i_leaky_relu_tile_constraint \
  >     import iLeakyReLUTileConstraint
- > from deeploy.targets.pulpopen.bindings import pulp_i_leaky_relu_bindings
+ > from deeploy.targets.pulp.pulpopen.bindings import pulp_i_leaky_relu_bindings
  > ```
  > Then append the binding bundle:
  > ```python
@@ -532,7 +532,7 @@ Drop the file into `deeploy/targets/pulpopen/tile_constraints/`. Then **register
  > In `platform.py`, swap the Step 4 binding import for the tiling-ready one and
  > change the mapper:
  > ```python
- > from deeploy.targets.pulpopen.tiler import pulp_i_leaky_relu_tiling_ready_bindings  # add to the list
+ > from deeploy.targets.pulp.pulpopen.tiler import pulp_i_leaky_relu_tiling_ready_bindings  # add to the list
  >
  > i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), pulp_i_leaky_relu_tiling_ready_bindings)
  > ```
@@ -578,9 +578,9 @@ if input_shape[last_dim] >= 16:
 > you need divisibility (as here, for SIMD alignment) and
 > `add_min_tile_size_constraint` when you only want to outlaw tiny tail tiles.
 > Real examples: `add_tile_size_divisible_constraint` in
-> `deeploy/targets/pulpopen/tile_constraints/gemm_tile_constraint.py`, and
+> `deeploy/targets/pulp/cluster/tile_constraints/gemm_tile_constraint.py`, and
 > `add_min_tile_size_constraint` in
-> `deeploy/targets/pulpopen/tile_constraints/conv_tile_constraint.py`.
+> `deeploy/targets/pulp/cluster/tile_constraints/conv_tile_constraint.py`.
 
 Re-run with `--profileTiling`. The tile shape on the innermost dim now snaps to a multiple of 16; the per-core chunk is therefore a multiple of 4, i.e. exactly what the SIMD kernel needs. (The reference SIMD kernel is defensive anyway: it rounds the per-core chunk down to a multiple of 4 and keeps a scalar tail loop, so it stays correct even if you get the constraint wrong. Correct output is therefore *not* evidence that your constraint works; check the tile shapes in the profiling trace.)
 
