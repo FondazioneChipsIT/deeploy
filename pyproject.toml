@@ -136,6 +136,7 @@ source_modules = [
   "deeploy.targets.gap9",
   "deeploy.targets.mempool",
   "deeploy.targets.neureka",
+  "deeploy.targets.pulp",
   "deeploy.targets.pulpopen",
   "deeploy.targets.snitch",
   "deeploy.targets.softhier",

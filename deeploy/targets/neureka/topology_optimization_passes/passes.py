@@ -15,7 +15,7 @@ from deeploy.passes import Match, NonBranchingMatcher, ReplaceSequentialPatternP
 from deeploy.stdlib.passes import NCHWtoNHWCConvPass, NCHWtoNHWCMaxPoolPass, NCHWtoNHWCPadPass, \
     RemoveGlobalOutputReshapePass, ReshapeConstOptPass, ReshapeMergePass, create_reshape, is_depthwise, \
     nchw_to_nhwc_dw_fun, single_node_pattern
-from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import _pulp_nchw_to_nhwc_dw_fun
+from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import _pulp_nchw_to_nhwc_dw_fun
 
 
 def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = False) -> npt.NDArray[np.uint8]:

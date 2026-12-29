@@ -19,22 +19,23 @@ from deeploy.stdlib.type_checkers import AddChecker, BatchNormChecker, ConcatChe
     GatherChecker, GELUChecker, GEMMChecker, HardswishChecker, LayerNormChecker, MatMulChecker, MulChecker, \
     PadChecker, QuantChecker, ReduceLogSumExpChecker, ReduceMeanChecker, ReluChecker, ReshapeChecker, RQAddChecker, \
     RQHardswishChecker, SGDChecker, SliceChecker, SoftmaxChecker, SoftmaxCrossEntropyLossChecker, TransposeChecker
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_microbenchmark import PULPMicrobenchmark
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_microbenchmark import PULPMicrobenchmark
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
+from deeploy.targets.pulp.cluster.templates import conv_template, conv_transpose_template, float_add_template, \
+    float_conv_template, float_gelu_template, float_gemm_template, float_layernorm_template, float_mat_mul_template, \
+    float_max_pool_template, float_mul_template, float_reduce_mean_template, float_relu_template, \
+    float_softmax_template, gemm_template, i_rms_norm_template, i_softmax_template, matrix_vector_template, \
+    max_pool_template, mul_template, pad2d_template, reduce_mean_template, requant_shift_template, rq_add_template, \
+    rqs_i_hardswish_template, sgd_template, slice_template, softmax_cross_entropy_loss_template, tall_gemm_template, \
+    transpose_template, uniform_requant_shift_template
+from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
+    PULPRequantShiftChecker
 from deeploy.targets.pulpopen.data_types import pulp_dma_future
 from deeploy.targets.pulpopen.dma.l3_dma import l3_dma_hack
 from deeploy.targets.pulpopen.dma.mchan_dma import MchanDma
-from deeploy.targets.pulpopen.templates import conv_template, conv_transpose_template, dma_slice_template, \
-    float_add_template, float_conv_template, float_gelu_template, float_gemm_template, float_layernorm_template, \
-    float_mat_mul_template, float_max_pool_template, float_mul_template, float_reduce_mean_template, \
-    float_relu_template, float_softmax_template, gemm_template, i_rms_norm_template, i_softmax_template, \
-    matrix_vector_template, max_pool_template, mul_template, pad2d_template, reduce_mean_template, \
-    requant_shift_template, rq_add_template, rqs_i_hardswish_template, sgd_template, slice_template, \
-    softmax_cross_entropy_loss_template, tall_gemm_template, transpose_template, uniform_requant_shift_template
-from deeploy.targets.pulpopen.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
-    PULPRequantShiftChecker
+from deeploy.targets.pulpopen.templates import dma_slice_template
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
 _cluster_fork_closure_call_template = NodeTemplate("""

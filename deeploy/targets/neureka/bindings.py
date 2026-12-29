@@ -8,8 +8,8 @@ from deeploy.stdlib.type_checkers import ConvChecker
 from deeploy.targets.neureka.templates.conv_template import neureka_dense_conv2d_template, neureka_dw_conv2d_template, \
     neureka_pw_conv2d_template, neureka_rqnt_dense_conv2d_template, neureka_rqnt_dw_conv2d_template, \
     neureka_rqnt_pw_conv2d_template
+from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker
 from deeploy.targets.pulpopen.bindings import cluster_transformer
-from deeploy.targets.pulpopen.type_checkers import PULPConvChecker
 
 neureka_rqs_pw_conv2d_bindings = [
     NodeBinding(

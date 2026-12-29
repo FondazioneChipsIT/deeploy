@@ -4,7 +4,7 @@
 
 from deeploy import NodeTemplate
 from deeploy.stdlib.templates import slice_template
-from deeploy.targets.pulpopen.tile_constraints.slice_constraint import SliceTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.slice_constraint import SliceTileConstraint
 
 
 class _TiledSliceTemplate(slice_template.SliceTemplate):

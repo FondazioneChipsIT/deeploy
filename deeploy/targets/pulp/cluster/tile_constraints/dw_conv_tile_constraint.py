@@ -6,7 +6,7 @@ from ortools.constraint_solver.pywrapcp import IntVar
 
 from deeploy import NetworkContext, OperatorRepresentation
 from deeploy.data_types import pointer_class, uint8_t, uint16_t
-from deeploy.targets.pulpopen.tile_constraints.conv_tile_constraint import Conv2DTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.conv_tile_constraint import Conv2DTileConstraint
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, PerformanceHint, \
     TileConstraint, TilerModel, TilingSchedule, VariableReplacementScheme
 

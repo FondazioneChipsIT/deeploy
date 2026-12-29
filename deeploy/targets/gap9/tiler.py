@@ -17,19 +17,21 @@ from deeploy.targets.gap9.bindings import gap9_add_bindings, gap9_concat_binding
     gap9_rqs_tall_gemm_bindings, gap9_sgd_bindings, gap9_softmax_bindings, gap9_softmax_cross_entropy_loss_bindings, \
     gap9_softmax_cross_entropy_loss_grad_bindings, gap9_softmax_grad_bindings, gap9_transpose_bindings, \
     gap9_uniform_rqs_bindings, gap9i_hardswish_bindings, gap9i_rms_norm_bindings, gap9i_rqs_gelu_bindings
-from deeploy.targets.pulpopen.tile_constraints.conv_tile_constraint import Conv2DTileConstraint, RQConv2DTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.dw_conv_tile_constraint import DWConv2DTileConstraint, \
+from deeploy.targets.pulp.cluster.tile_constraints.conv_tile_constraint import Conv2DTileConstraint, \
+    RQConv2DTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.dw_conv_tile_constraint import DWConv2DTileConstraint, \
     RQDWConv2DTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.gemm_tile_constraint import FloatGEMMTileConstraint, GEMMTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.i_softmax_tile_constraint import iSoftmaxTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.layernorm_tile_constraint import LayernormTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.max_pool_tile_constraint import MaxPoolCTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.pw_conv_tile_constraint import RQPWConv2DTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.requant_shift_tile_constraint import RequantShiftTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.sgd_tile_constraint import SGDTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.softmax_cross_entropy_tile_constraint import \
+from deeploy.targets.pulp.cluster.tile_constraints.gemm_tile_constraint import FloatGEMMTileConstraint, \
+    GEMMTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.i_softmax_tile_constraint import iSoftmaxTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.layernorm_tile_constraint import LayernormTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.max_pool_tile_constraint import MaxPoolCTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.pw_conv_tile_constraint import RQPWConv2DTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.requant_shift_tile_constraint import RequantShiftTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.sgd_tile_constraint import SGDTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.softmax_cross_entropy_tile_constraint import \
     SoftmaxCrossEntropyGradTileConstraint, SoftmaxCrossEntropyTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
 from deeploy.tiling import UntiledTileConstraint, tiling_ready_node_bindings
 
 gap9_rqs_conv2d_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9_rqs_conv2d_bindings,

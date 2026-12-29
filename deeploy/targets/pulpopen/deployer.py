@@ -12,9 +12,9 @@ from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDe
 from deeploy.data_types import Pointer
 from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, TransposeConstOptPass, \
     TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
+from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
+from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import RQAddTransposeSquashPass
 from deeploy.targets.pulpopen.platform import PULPClusterEngine
-from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
-from deeploy.targets.pulpopen.topology_optimization_passes.passes import RQAddTransposeSquashPass
 
 _l3_alloc_template = NodeTemplate("""
 ${locPtr} = cl_ram_malloc(${size});

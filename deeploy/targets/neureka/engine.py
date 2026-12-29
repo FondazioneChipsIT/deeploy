@@ -12,7 +12,7 @@ from deeploy.targets.neureka.tiler import neureka_dense_conv2d_tiling_ready_bind
     neureka_dw_conv2d_tiling_ready_bindings, neureka_pw_conv2d_tiling_ready_bindings, \
     neureka_rqs_dense_conv2d_tiling_ready_bindings, neureka_rqs_dw_conv2d_tiling_ready_bindings, \
     neureka_rqs_pw_conv2d_tiling_ready_bindings
-from deeploy.targets.pulpopen.layers import PULPRQSConvLayer
+from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer
 
 neureka_rqnt_pw_conv2d_mapper = NodeMapper(NeurekaRQSPWConv2DParser(), neureka_rqs_pw_conv2d_tiling_ready_bindings)
 neureka_pw_conv2d_mapper = NodeMapper(NeurekaPWConv2DParser(), neureka_pw_conv2d_tiling_ready_bindings)

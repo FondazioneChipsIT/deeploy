@@ -9,7 +9,7 @@ import onnx_graphsurgeon as gs
 from deeploy import NetworkContext
 from deeploy.stdlib.parsers import Conv2DParser, ConvTranspose2DParser, GEMMParser, ReduceMeanParser, RQSConv1DParser, \
     RQSConv2DParser, RQSParserInterface
-from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import is_pulp_pointwise, is_pulp_stem_conv
+from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import is_pulp_pointwise, is_pulp_stem_conv
 
 
 class PULPConv2DParser(RQSConv2DParser):

@@ -8,7 +8,7 @@ from deeploy.targets.neureka.templates.conv_template import NeurekaConvTemplate,
     io_strides_from_dimensions
 from deeploy.targets.neureka.tile_constraints.requant_helpers import requant_add_geometrical_constraint, \
     requant_load_schedule
-from deeploy.targets.pulpopen.tile_constraints.conv_tile_constraint import Conv2DTileConstraint
+from deeploy.targets.pulp.cluster.tile_constraints.conv_tile_constraint import Conv2DTileConstraint
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, TileConstraint, \
     TilingSchedule, VariableReplacementScheme
 

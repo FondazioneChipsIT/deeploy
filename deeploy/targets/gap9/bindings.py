@@ -25,20 +25,21 @@ from deeploy.stdlib.type_checkers import AddChecker, ConcatChecker, ConvChecker,
     SoftmaxChecker, SoftmaxCrossEntropyLossChecker, TransposeChecker
 from deeploy.targets.gap9.dma.l3_dma import gap9_l3_dma_hack
 from deeploy.targets.gap9.dma.mchan_dma import GAP9MchanDma
-from deeploy.targets.pulpopen.bindings import fork_closure, l3_memory_aware_function_call_closure, \
-    memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulpopen.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
-from deeploy.targets.pulpopen.data_types import pulp_dma_future
-from deeploy.targets.pulpopen.templates import conv_template, dma_slice_template, float_add_template, \
-    float_conv_template, float_gelu_template, float_gemm_template, float_layernorm_template, float_mat_mul_template, \
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
+from deeploy.targets.pulp.cluster.templates import conv_template, float_add_template, float_conv_template, \
+    float_gelu_template, float_gemm_template, float_layernorm_template, float_mat_mul_template, \
     float_max_pool_template, float_mul_template, float_relu_template, float_softmax_template, gemm_template, \
     i_rms_norm_template, i_softmax_template, matrix_vector_template, max_pool_template, mul_template, \
     reduce_mean_template, requant_shift_template, rq_add_template, rqs_i_hardswish_template, sgd_template, \
     softmax_cross_entropy_loss_template, tall_gemm_template, transpose_template, uniform_requant_shift_template
-from deeploy.targets.pulpopen.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
+from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
     PULPRequantShiftChecker
+from deeploy.targets.pulpopen.bindings import fork_closure, l3_memory_aware_function_call_closure, \
+    memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
+from deeploy.targets.pulpopen.data_types import pulp_dma_future
+from deeploy.targets.pulpopen.templates import dma_slice_template
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
 gap9_transformer = CodeTransformation([
