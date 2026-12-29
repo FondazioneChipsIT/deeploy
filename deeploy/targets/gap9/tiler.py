@@ -10,9 +10,9 @@ instead of the low-level MCHAN API.
 
 import copy
 
-from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, MulTileConstraint, \
-    NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, TransposeTileConstraint, \
-    UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
+from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, \
+    TransposeTileConstraint, UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
 from deeploy.targets.gap9.bindings import gap9_add_bindings, gap9_concat_bindings, gap9_float_conv2d_bindings, \
     gap9_float_dw_conv2d_bindings, gap9_float_gelu_binding, gap9_float_gemm_bindings, gap9_gather_bindings, \
     gap9_layernorm_binding, gap9_mat_mul_bindings, gap9_max_pool2d_bindings, gap9_mul_bindings, \
@@ -25,11 +25,9 @@ from deeploy.targets.gap9.bindings import gap9_add_bindings, gap9_concat_binding
 from deeploy.targets.pulpopen.tile_constraints.conv_tile_constraint import Conv2DTileConstraint, RQConv2DTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.dw_conv_tile_constraint import DWConv2DTileConstraint, \
     RQDWConv2DTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.gather_tile_constraint import GatherTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.gemm_tile_constraint import FloatGEMMTileConstraint, GEMMTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.i_softmax_tile_constraint import iSoftmaxTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.layernorm_tile_constraint import LayernormTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.mat_mul_tile_constraint import MatMulTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.max_pool_tile_constraint import MaxPoolCTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.pw_conv_tile_constraint import RQPWConv2DTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.requant_shift_tile_constraint import RequantShiftTileConstraint

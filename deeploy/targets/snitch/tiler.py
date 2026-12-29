@@ -2,10 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, MulTileConstraint, \
-    NOPTileConstraint, TransposeTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.gather_tile_constraint import GatherTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.mat_mul_tile_constraint import MatMulTileConstraint
+from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, iHardswishTileConstraint, \
+    iRMSNormTileConstraint
 from deeploy.targets.snitch.bindings import snitch_add_bindings, snitch_concat_bindings, snitch_div_bindings, \
     snitch_gather_bindings, snitch_gemm_bindings, snitch_hard_swish_bindings, snitch_i_no_norm_bindings, \
     snitch_i_softmax_bindings, snitch_mat_mul_bindings, snitch_mul_bindings, snitch_reshape_bindings, \

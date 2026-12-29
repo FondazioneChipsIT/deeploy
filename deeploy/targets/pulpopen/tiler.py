@@ -4,9 +4,9 @@
 
 import copy
 
-from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, MulTileConstraint, \
-    NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, TransposeTileConstraint, \
-    UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
+from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, \
+    TransposeTileConstraint, UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
 from deeploy.targets.pulpopen.bindings import pulp_add_bindings, pulp_batch_norm_bindings, pulp_concat_bindings, \
     pulp_float_conv2d_bindings, pulp_float_conv_transpose2d_bindings, pulp_float_dw_conv2d_bindings, \
     pulp_float_gelu_binding, pulp_float_gelu_grad_binding, pulp_float_gemm_bindings, pulp_gather_bindings, \
@@ -25,14 +25,12 @@ from deeploy.targets.pulpopen.tile_constraints.conv_tile_constraint import Conv2
 from deeploy.targets.pulpopen.tile_constraints.conv_transpose_tile_constraint import ConvTranspose2DTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.dw_conv_tile_constraint import DWConv2DTileConstraint, \
     RQDWConv2DTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.gather_tile_constraint import GatherTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.gelu_tile_constraint import GeluGradTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.gemm_tile_constraint import FloatGEMMTileConstraint, GEMMTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.i_softmax_tile_constraint import SoftmaxGradTileConstraint, \
     iSoftmaxTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.layernorm_tile_constraint import LayernormGradTileConstraint, \
     LayernormTileConstraint
-from deeploy.targets.pulpopen.tile_constraints.mat_mul_tile_constraint import MatMulTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.max_pool_tile_constraint import MaxPoolCTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.pad_tile_constraint import Pad2DTileConstraint
 from deeploy.targets.pulpopen.tile_constraints.pw_conv_tile_constraint import RQPWConv2DTileConstraint
