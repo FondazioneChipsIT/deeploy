@@ -41,6 +41,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - Small fixes (again) [#236](https://github.com/pulp-platform/Deeploy/pull/236)
 - REFACTOR: the wheel ships the stdlib kernels [#237](https://github.com/pulp-platform/Deeploy/pull/237)
 - Fix the deployer's ignored name [#240](https://github.com/pulp-platform/Deeploy/pull/240)
+- Remove dead and duplicate code in PULP and the stdlib [#NNN](https://github.com/pulp-platform/Deeploy/pull/NNN)
 
 ### Added
 - tests for Regular and DW Conv2D with 3x3 kernel
@@ -135,6 +136,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - `deeploy.tiling` internals reorganized into `constraints/`, `codegen/`, `schedule.py` (from `tiling_codegen.py`) and `tiler.py` (from `tiler_extension.py`)
 - **Breaking:** `TargetLibraries/Generic` is split. Everything moves to `stdlib_kernels/`: the common headers of the reference templates and kernels (types, macros, `SINGLE_CORE` defaults, hook declarations) are the header-only `deeployruntime`, included as `deeploy/runtime.h`; the kernels and the `PrintMatrix_*`/`PrintArray_*` helpers are `deeploystdlib` (formerly `deeploybasic`). Each platform defines `deeploy_malloc`, `deeploy_free` and `deeploy_log` in its own `utils.c`, and `DEEPLOY_GENERIC_PLATFORM` is gone
 - Chimera and SoftHier link only `deeployruntime`; SoftHier's generated code includes `DeeploySoftHierMath.h` instead of `DeeployBasicMath.h`
+- PULPOpen's `GatherTileConstraint` and `MatMulTileConstraint` moved to `deeploy.stdlib.tile_constraints`, so Snitch no longer imports PULPOpen
 
 ### Fixed
 - Reject non-finite outputs in the PULPOpen/Siracusa floating-point test comparison.
@@ -199,6 +201,10 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - SoftHier's unused `types.h` and `util.h`
 - `--enable-3x3` of `deeployRunner_tiled_siracusa_w_neureka.py`, which was never passed on (3x3 mode is the default)
 - `--num-clusters` and `--cores` of `deeployRunner_softhier.py` and the `num_clusters` CMake argument of the SoftHier tests, which no CMake file reads; SoftHier takes its core and cluster counts from the SDK's `flex_cluster_arch.h`
+- PULPOpen's unused `cluster_closure`, `memory_aware_cluster_closure` and their call template, the `cluster_dev` declaration that `PULPDeployer` added to the generated code for them, and the second definitions of `function_call_closure` and `fork_closure`
+- `PULPL3Tiling`, a copy of `PULPClusterTiling`, which now does the L3 tiling too
+- `iHardswishTileConstraint` (a copy of `UnaryTileConstraint`) and `RQSiHardswishTileConstraint` and `RQSiGELUTileConstraint` (empty subclasses of it); the tilers use `UnaryTileConstraint`
+- `GAP9Deployer.__init__`, which only set three transformer attributes that nothing reads
 
 ## Release v0.2.1 (2026-02-05) [#158](https://github.com/pulp-platform/Deeploy/pull/158)
 
