@@ -16,9 +16,9 @@ from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import NO_VERBOSITY
 from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel
+from deeploy.targets.pulp.soc.templates.allocate_template import pulp_l1_allocate_template
+from deeploy.targets.pulp.soc.templates.free_template import pulp_l1_free_template
 from deeploy.targets.pulpopen.platform import PULPPlatform
-from deeploy.targets.pulpopen.templates.allocate_template import pulp_l1_allocate_template
-from deeploy.targets.pulpopen.templates.free_template import pulp_l1_free_template
 
 if __name__ == "__main__":
 

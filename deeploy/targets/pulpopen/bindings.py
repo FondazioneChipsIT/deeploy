@@ -32,10 +32,10 @@ from deeploy.targets.pulp.cluster.templates import conv_template, conv_transpose
     transpose_template, uniform_requant_shift_template
 from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
     PULPRequantShiftChecker
-from deeploy.targets.pulpopen.data_types import pulp_dma_future
-from deeploy.targets.pulpopen.dma.l3_dma import l3_dma_hack
-from deeploy.targets.pulpopen.dma.mchan_dma import MchanDma
-from deeploy.targets.pulpopen.templates import dma_slice_template
+from deeploy.targets.pulp.soc.data_types import pulp_dma_future
+from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
+from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
+from deeploy.targets.pulp.soc.templates import dma_slice_template
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
 _cluster_fork_closure_call_template = NodeTemplate("""

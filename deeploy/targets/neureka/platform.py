@@ -9,8 +9,9 @@ from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.neureka.engine import NeurekaEngine
 from deeploy.targets.neureka.templates.allocate_template import neureka_generic_global_init_template
+from deeploy.targets.pulp.soc.buffers import PULPStructBuffer, PULPTransientBuffer, PULPVariableBuffer
 from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPClusterEngine, \
-    PULPPlatform, PULPStructBuffer, PULPTransientBuffer, PULPVariableBuffer, pulp_optimizer
+    PULPPlatform, pulp_optimizer
 
 neureka_optimizer = TopologyOptimizer([
     *pulp_optimizer.passes,

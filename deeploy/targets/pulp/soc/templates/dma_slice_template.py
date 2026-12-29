@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import NetworkContext, NodeTemplate, OperatorRepresentation
-from deeploy.targets.pulpopen.data_types import PULPStructDataTypes
+from deeploy.targets.pulp.soc.data_types import PULPStructDataTypes
 
 
 class _SliceTemplate(NodeTemplate):

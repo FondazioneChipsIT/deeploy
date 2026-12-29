@@ -36,10 +36,10 @@ from deeploy.targets.pulp.cluster.templates import conv_template, float_add_temp
     softmax_cross_entropy_loss_template, tall_gemm_template, transpose_template, uniform_requant_shift_template
 from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
     PULPRequantShiftChecker
+from deeploy.targets.pulp.soc.data_types import pulp_dma_future
+from deeploy.targets.pulp.soc.templates import dma_slice_template
 from deeploy.targets.pulpopen.bindings import fork_closure, l3_memory_aware_function_call_closure, \
     memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
-from deeploy.targets.pulpopen.data_types import pulp_dma_future
-from deeploy.targets.pulpopen.templates import dma_slice_template
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
 gap9_transformer = CodeTransformation([

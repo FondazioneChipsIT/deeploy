@@ -2,11 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, \
-    StructBuffer, TopologyOptimizer, TransientBuffer, VariableBuffer
+from deeploy import DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, TopologyOptimizer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
 from deeploy.stdlib.bindings import basic_gemm_bindings, basic_rq_integer_div_binding
 from deeploy.stdlib.layers import AddLayer, BatchNormalizationLayer, ConcatLayer, ConvLayer, ConvTransposeLayer, \
@@ -25,16 +23,16 @@ from deeploy.stdlib.parsers import AddParser, BatchNormParser, ConcatParser, Deq
 from deeploy.stdlib.passes import DequantPatternPass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
     MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveOnlySingletonReduceMeanPass, \
     RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
-from deeploy.stdlib.templates import allocate_template as basic_allocate_template
 from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
 from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DParser, PULPConvTranspose2DParser, \
     PULPDWConv1DParser, PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, \
     PULPMatrixVecParser, PULPPWConv2DParser, PULPReduceMeanParser, PULPStemConv2DParser, PULPTallGEMMParser
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import PULPAddRequantMergePass, \
     PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
+from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
+    PULPVariableBuffer
 from deeploy.targets.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, pulp_dma_slice_bindings, \
     pulp_dw_conv1d_binding
-from deeploy.targets.pulpopen.templates import allocate_template, free_template
 from deeploy.targets.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_batch_norm_tiling_ready_bindings, \
     pulp_concat_tiling_ready_bindings, pulp_conv2d_tiling_ready_bindings, pulp_conv_transpose2d_tiling_ready_bindings, \
     pulp_dw_conv2d_tiling_ready_bindings, pulp_flatten_tiling_ready_bindings, pulp_fp_gelu_grad_tiling_ready_bindings, \
@@ -169,76 +167,6 @@ pulp_mapping = {
     'SoftmaxCrossEntropyLossGrad': SoftmaxCrossEntropyLossGradLayer([softmax_cross_entropy_loss_grad_mapper]),
     'SGD': SGDLayer([sgd_mapper])
 }
-
-
-class PULPVariableBuffer(VariableBuffer):
-
-    init_template = allocate_template.pulp_l2_init_template
-    # allocTemplate = AllocateTemplate.pulpL2AllocateTemplate
-    # deallocTemplate = FreeTemplate.pulpL2LocalTemplate
-
-    alloc_template = allocate_template.pulp_generic_allocate
-    dealloc_template = free_template.pulp_generic_free
-
-    def _buffer_representation(self):
-
-        if hasattr(self, "_memoryLevel"):
-            memory_level = self._memoryLevel
-        else:
-            memory_level = None
-
-        return {
-            "type": self._instance,
-            "name": self.name,
-            "size": int(np.prod(self.shape)),
-            "_memoryLevel": memory_level
-        }
-
-
-class PULPTransientBuffer(TransientBuffer):
-
-    init_template = allocate_template.pulp_l2_init_template
-    alloc_template = allocate_template.pulp_generic_allocate
-    dealloc_template = free_template.pulp_generic_free
-
-    # allocTemplate = AllocateTemplate.pulpL2AllocateTemplate
-    # deallocTemplate = FreeTemplate.pulpL2GlobalTemplate
-
-    def _buffer_representation(self):
-
-        if hasattr(self, "_memoryLevel"):
-            memory_level = self._memoryLevel
-        else:
-            memory_level = None
-
-        return {"type": self._type, "name": self.name, "size": self.size, "_memoryLevel": memory_level}
-
-
-class PULPConstantBuffer(ConstantBuffer):
-
-    init_template = allocate_template.pulp_generic_global_init_template
-    alloc_template = allocate_template.pulp_l2_global_allocate_template
-    dealloc_template = free_template.pulp_l2_global_template
-
-    def _buffer_representation(self):
-        op_repr = super()._buffer_representation()
-
-        if hasattr(self, "_memoryLevel"):
-            memory_level = self._memoryLevel
-        else:
-            memory_level = None
-
-        op_repr["_memoryLevel"] = memory_level
-
-        return op_repr
-
-
-class PULPStructBuffer(StructBuffer):
-
-    init_template = basic_allocate_template.reference_struct_init_template
-    alloc_template = basic_allocate_template.reference_struct_allocate_template
-    dealloc_template = NodeTemplate("")
-
 
 pulp_optimizer = TopologyOptimizer([
     QuantPatternPass(),
