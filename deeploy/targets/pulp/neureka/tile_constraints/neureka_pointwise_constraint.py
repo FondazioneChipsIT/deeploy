@@ -4,8 +4,8 @@
 
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import uint32_t
-from deeploy.targets.neureka.templates.conv_template import Neureka2DPWConvTemplate
-from deeploy.targets.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
+from deeploy.targets.pulp.neureka.templates.conv_template import Neureka2DPWConvTemplate
+from deeploy.targets.pulp.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
     NeurekaRQSConvTileConstraint, PerTileReplacements
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, PerformanceHint, TilerModel, \
     calculate_flat_offset_in_bytes

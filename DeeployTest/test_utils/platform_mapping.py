@@ -13,17 +13,17 @@ from deeploy.targets.chimera.deployer import ChimeraDeployer
 from deeploy.targets.chimera.platform import ChimeraPlatform, chimera_optimizer
 from deeploy.targets.cortexm.deployer import CMSISDeployer
 from deeploy.targets.cortexm.platform import CMSISPlatform, cmsis_optimizer
-from deeploy.targets.gap9.deployer import GAP9Deployer
-from deeploy.targets.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
 from deeploy.targets.generic.deployer import GenericDeployer
 from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
 from deeploy.targets.mempool.deployer import MemPoolDeployer
 from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
-from deeploy.targets.neureka.deployer import NeurekaDeployer
-from deeploy.targets.neureka.platform import MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper, NeurekaPlatform, \
-    neureka_optimizer
-from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
+from deeploy.targets.pulp.gap9.deployer import GAP9Deployer
+from deeploy.targets.pulp.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
+from deeploy.targets.pulp.neureka.deployer import NeurekaDeployer
+from deeploy.targets.pulp.neureka.platform import MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper, \
+    NeurekaPlatform, neureka_optimizer
+from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
+from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
     pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer

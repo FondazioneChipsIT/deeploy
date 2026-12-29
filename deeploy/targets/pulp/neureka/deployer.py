@@ -8,10 +8,10 @@ import onnx_graphsurgeon as gs
 
 from deeploy import DeploymentPlatform, TopologyOptimizer
 from deeploy.data_types import Pointer
-from deeploy.targets.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
-    NeurekaNCHWtoNHWCPass, NeurekaOptimizationPass
 from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
-from deeploy.targets.pulpopen.deployer import PULPDeployer
+from deeploy.targets.pulp.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
+    NeurekaNCHWtoNHWCPass, NeurekaOptimizationPass
+from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
 
 
 class NeurekaDeployer(PULPDeployer):

@@ -9,7 +9,7 @@ import numpy as np
 from deeploy import CodeGenVerbosity, ConstantBuffer, NetworkDeployer, VariableBuffer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.targets.mempool.platform import MemPoolPlatform
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform
+from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform
 from deeploy.targets.snitch.platform import SnitchPlatform
 
 _TEXT_ALIGN = 30

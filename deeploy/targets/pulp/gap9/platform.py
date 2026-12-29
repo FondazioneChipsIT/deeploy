@@ -22,9 +22,13 @@ from deeploy.stdlib.parsers import AddParser, ConcatParser, DequantParser, Flatt
     SoftmaxCrossEntropyLossParser, SoftmaxGradParser, SoftmaxParser, TransposeParser, UniformRequantShiftParser, \
     UnsqueezeParser, iHardswishParser, iRMSNormParser, iSoftmaxParser
 from deeploy.stdlib.templates import allocate_template as basic_allocate_template
-from deeploy.targets.gap9.templates import allocate_template, free_template
+from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
+from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DParser, PULPDWConv1DParser, \
+    PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, PULPMatrixVecParser, \
+    PULPPWConv2DParser, PULPStemConv2DParser, PULPTallGEMMParser
+from deeploy.targets.pulp.gap9.templates import allocate_template, free_template
 # Import GAP9-specific tiler bindings
-from deeploy.targets.gap9.tiler import gap9_add_tiling_ready_bindings, gap9_concat_tiling_ready_bindings, \
+from deeploy.targets.pulp.gap9.tiler import gap9_add_tiling_ready_bindings, gap9_concat_tiling_ready_bindings, \
     gap9_conv2d_tiling_ready_bindings, gap9_dw_conv2d_tiling_ready_bindings, gap9_flatten_tiling_ready_bindings, \
     gap9_fp_gelu_tiling_ready_bindings, gap9_fp_gemm_tiling_ready_bindings, gap9_gather_tiling_ready_bindings, \
     gap9_layernorm_tiling_ready_bindings, gap9_mat_mul_tiling_ready_bindings, gap9_max_pool2d_tiling_ready_bindings, \
@@ -38,13 +42,10 @@ from deeploy.targets.gap9.tiler import gap9_add_tiling_ready_bindings, gap9_conc
     gap9_softmax_grad_tiling_ready_bindings, gap9_softmax_tiling_ready_bindings, gap9_transpose_tiling_ready_bindings, \
     gap9_uniform_rqs_tiling_ready_bindings, gap9i_hardswish_tiling_ready_bindings, \
     gap9i_rms_norm_tiling_ready_bindings, gap9i_rqs_gelu_tiling_ready_bindings
-from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
-from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DParser, PULPDWConv1DParser, \
-    PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, PULPMatrixVecParser, \
-    PULPPWConv2DParser, PULPStemConv2DParser, PULPTallGEMMParser
-from deeploy.targets.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, pulp_dma_slice_bindings, \
-    pulp_dw_conv1d_binding, pulp_reduce_mean_bindings, pulp_rqs_conv1d_bindings, pulp_slice_bindings
-from deeploy.targets.pulpopen.platform import PULPClusterEngine
+from deeploy.targets.pulp.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, \
+    pulp_dma_slice_bindings, pulp_dw_conv1d_binding, pulp_reduce_mean_bindings, pulp_rqs_conv1d_bindings, \
+    pulp_slice_bindings
+from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 
 # Create GAP9-specific NodeMappers
 gap9_rq_add_mapper = NodeMapper(RQAddParser(), gap9_rq_add_tiling_ready_bindings)

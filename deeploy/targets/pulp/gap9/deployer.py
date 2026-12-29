@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, NodeTemplate, SignPropDeployer, VariableBuffer
-from deeploy.targets.pulpopen.deployer import PULPDeployer
+from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
 
 # GAP9-specific L3 RAM allocation and loading templates
 _gap9_l3_alloc_template = NodeTemplate("""

@@ -14,7 +14,7 @@ from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOpt
     TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
 from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import RQAddTransposeSquashPass
-from deeploy.targets.pulpopen.platform import PULPClusterEngine
+from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 
 _l3_alloc_template = NodeTemplate("""
 ${locPtr} = cl_ram_malloc(${size});

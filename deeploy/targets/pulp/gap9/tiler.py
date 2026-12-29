@@ -8,15 +8,6 @@ import copy
 from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
     MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, UnaryTileConstraint, \
     iRMSNormTileConstraint
-from deeploy.targets.gap9.bindings import gap9_add_bindings, gap9_concat_bindings, gap9_float_conv2d_bindings, \
-    gap9_float_dw_conv2d_bindings, gap9_float_gelu_binding, gap9_float_gemm_bindings, gap9_gather_bindings, \
-    gap9_layernorm_binding, gap9_mat_mul_bindings, gap9_max_pool2d_bindings, gap9_mul_bindings, \
-    gap9_reduce_sum_bindings, gap9_relu_binding, gap9_reshape_bindings, gap9_rq_add_bindings, gap9_rqs_bindings, \
-    gap9_rqs_conv2d_bindings, gap9_rqs_dw_conv2d_bindings, gap9_rqs_gemm_bindings, gap9_rqs_i_hardswish_bindings, \
-    gap9_rqs_matrix_vec_bindings, gap9_rqs_pw_conv2d_bindings, gap9_rqs_stem_conv2d_bindings, \
-    gap9_rqs_tall_gemm_bindings, gap9_sgd_bindings, gap9_softmax_bindings, gap9_softmax_cross_entropy_loss_bindings, \
-    gap9_softmax_cross_entropy_loss_grad_bindings, gap9_softmax_grad_bindings, gap9_transpose_bindings, \
-    gap9_uniform_rqs_bindings, gap9i_hardswish_bindings, gap9i_rms_norm_bindings, gap9i_rqs_gelu_bindings
 from deeploy.targets.pulp.cluster.tile_constraints.conv_tile_constraint import Conv2DTileConstraint, \
     RQConv2DTileConstraint
 from deeploy.targets.pulp.cluster.tile_constraints.dw_conv_tile_constraint import DWConv2DTileConstraint, \
@@ -32,6 +23,15 @@ from deeploy.targets.pulp.cluster.tile_constraints.sgd_tile_constraint import SG
 from deeploy.targets.pulp.cluster.tile_constraints.softmax_cross_entropy_tile_constraint import \
     SoftmaxCrossEntropyGradTileConstraint, SoftmaxCrossEntropyTileConstraint
 from deeploy.targets.pulp.cluster.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
+from deeploy.targets.pulp.gap9.bindings import gap9_add_bindings, gap9_concat_bindings, gap9_float_conv2d_bindings, \
+    gap9_float_dw_conv2d_bindings, gap9_float_gelu_binding, gap9_float_gemm_bindings, gap9_gather_bindings, \
+    gap9_layernorm_binding, gap9_mat_mul_bindings, gap9_max_pool2d_bindings, gap9_mul_bindings, \
+    gap9_reduce_sum_bindings, gap9_relu_binding, gap9_reshape_bindings, gap9_rq_add_bindings, gap9_rqs_bindings, \
+    gap9_rqs_conv2d_bindings, gap9_rqs_dw_conv2d_bindings, gap9_rqs_gemm_bindings, gap9_rqs_i_hardswish_bindings, \
+    gap9_rqs_matrix_vec_bindings, gap9_rqs_pw_conv2d_bindings, gap9_rqs_stem_conv2d_bindings, \
+    gap9_rqs_tall_gemm_bindings, gap9_sgd_bindings, gap9_softmax_bindings, gap9_softmax_cross_entropy_loss_bindings, \
+    gap9_softmax_cross_entropy_loss_grad_bindings, gap9_softmax_grad_bindings, gap9_transpose_bindings, \
+    gap9_uniform_rqs_bindings, gap9i_hardswish_bindings, gap9i_rms_norm_bindings, gap9i_rqs_gelu_bindings
 from deeploy.tiling import UntiledTileConstraint, tiling_ready_node_bindings
 
 gap9_rqs_conv2d_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9_rqs_conv2d_bindings,

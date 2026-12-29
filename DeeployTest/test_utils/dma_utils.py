@@ -12,8 +12,8 @@ from deeploy import NetworkContext, NetworkDeployer, NodeParser, NodeTemplate, N
 from deeploy.data_types import BaseType, Pointer, minimal_integer_type, pointer_class
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
     MemoryHierarchy, MemoryLevel, MemoryPlatformWrapper
-from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, pulp_optimizer
+from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
+from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \

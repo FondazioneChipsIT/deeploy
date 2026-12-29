@@ -30,7 +30,7 @@ from deeploy.targets.pulp.cluster.tile_constraints.slice_constraint import Slice
 from deeploy.targets.pulp.cluster.tile_constraints.softmax_cross_entropy_tile_constraint import \
     SoftmaxCrossEntropyGradTileConstraint, SoftmaxCrossEntropyTileConstraint
 from deeploy.targets.pulp.cluster.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
-from deeploy.targets.pulpopen.bindings import pulp_add_bindings, pulp_batch_norm_bindings, pulp_concat_bindings, \
+from deeploy.targets.pulp.pulpopen.bindings import pulp_add_bindings, pulp_batch_norm_bindings, pulp_concat_bindings, \
     pulp_float_conv2d_bindings, pulp_float_conv_transpose2d_bindings, pulp_float_dw_conv2d_bindings, \
     pulp_float_gelu_binding, pulp_float_gelu_grad_binding, pulp_float_gemm_bindings, pulp_gather_bindings, \
     pulp_i_hardswish_bindings, pulp_i_rms_norm_bindings, pulp_i_rqs_gelu_bindings, pulp_layernorm_binding, \

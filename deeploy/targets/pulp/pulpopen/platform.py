@@ -29,11 +29,9 @@ from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DPar
     PULPMatrixVecParser, PULPPWConv2DParser, PULPReduceMeanParser, PULPStemConv2DParser, PULPTallGEMMParser
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import PULPAddRequantMergePass, \
     PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
-from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
-    PULPVariableBuffer
-from deeploy.targets.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, pulp_dma_slice_bindings, \
-    pulp_dw_conv1d_binding
-from deeploy.targets.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_batch_norm_tiling_ready_bindings, \
+from deeploy.targets.pulp.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, \
+    pulp_dma_slice_bindings, pulp_dw_conv1d_binding
+from deeploy.targets.pulp.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_batch_norm_tiling_ready_bindings, \
     pulp_concat_tiling_ready_bindings, pulp_conv2d_tiling_ready_bindings, pulp_conv_transpose2d_tiling_ready_bindings, \
     pulp_dw_conv2d_tiling_ready_bindings, pulp_flatten_tiling_ready_bindings, pulp_fp_gelu_grad_tiling_ready_bindings, \
     pulp_fp_gelu_tiling_ready_bindings, pulp_fp_gemm_tiling_ready_bindings, pulp_gather_tiling_ready_bindings, \
@@ -51,6 +49,8 @@ from deeploy.targets.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_
     pulp_slice_tiling_ready_bindings, pulp_softmax_cross_entropy_grad_tiling_ready_bindings, \
     pulp_softmax_cross_entropy_tiling_ready_bindings, pulp_softmax_grad_tiling_ready_bindings, \
     pulp_softmax_tiling_ready_bindings, pulp_transpose_tiling_ready_bindings, pulp_uniform_rqs_tiling_ready_bindings
+from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
+    PULPVariableBuffer
 
 rq_add_mapper = NodeMapper(RQAddParser(), pulp_rq_add_tiling_ready_bindings)
 add_mapper = NodeMapper(AddParser(), pulp_add_tiling_ready_bindings)

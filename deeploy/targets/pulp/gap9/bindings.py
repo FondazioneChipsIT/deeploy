@@ -23,8 +23,6 @@ from deeploy.stdlib.type_checkers import AddChecker, ConcatChecker, ConvChecker,
     GELUChecker, GEMMChecker, HardswishChecker, LayerNormChecker, MatMulChecker, MulChecker, QuantChecker, \
     ReduceMeanChecker, ReluChecker, ReshapeChecker, RQAddChecker, RQHardswishChecker, SGDChecker, SliceChecker, \
     SoftmaxChecker, SoftmaxCrossEntropyLossChecker, TransposeChecker
-from deeploy.targets.gap9.dma.l3_dma import gap9_l3_dma_hack
-from deeploy.targets.gap9.dma.mchan_dma import GAP9MchanDma
 from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_synch import PULPSynchCoresPass
 from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
 from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
@@ -36,10 +34,12 @@ from deeploy.targets.pulp.cluster.templates import conv_template, float_add_temp
     softmax_cross_entropy_loss_template, tall_gemm_template, transpose_template, uniform_requant_shift_template
 from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
     PULPRequantShiftChecker
+from deeploy.targets.pulp.gap9.dma.l3_dma import gap9_l3_dma_hack
+from deeploy.targets.pulp.gap9.dma.mchan_dma import GAP9MchanDma
+from deeploy.targets.pulp.pulpopen.bindings import fork_closure, l3_memory_aware_function_call_closure, \
+    memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
 from deeploy.targets.pulp.soc.data_types import pulp_dma_future
 from deeploy.targets.pulp.soc.templates import dma_slice_template
-from deeploy.targets.pulpopen.bindings import fork_closure, l3_memory_aware_function_call_closure, \
-    memory_aware_fork_transformer, memory_aware_function_call_closure, tiling_call_closure
 from deeploy.tiling import TilingVariableReplacement, TilingVariableReplacementUpdate
 
 gap9_transformer = CodeTransformation([

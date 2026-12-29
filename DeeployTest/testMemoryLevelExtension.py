@@ -19,7 +19,7 @@ from deeploy.stdlib.passes import NCHWtoNHWCPass, TransposeConstOptPass, Transpo
 from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_mapping, cmsis_optimizer
 from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping, generic_optimizer
 from deeploy.targets.mempool.platform import MemPoolEngine, MemPoolPlatform, mempool_mapping, mempool_optimizer
-from deeploy.targets.pulpopen.platform import PULPClusterEngine, PULPPlatform, pulp_mapping, pulp_optimizer
+from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine, PULPPlatform, pulp_mapping, pulp_optimizer
 
 if __name__ == '__main__':
 

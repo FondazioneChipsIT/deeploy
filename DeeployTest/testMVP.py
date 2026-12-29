@@ -24,8 +24,9 @@ from deeploy.engines import EngineColoringDeployerWrapper
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
     MemoryHierarchy, MemoryLevel
-from deeploy.targets.neureka.optimization_passes.memory_level_annotation_passes import AnnotateNeurekaWeightMemoryLevel
-from deeploy.targets.pulpopen.platform import PULPClusterEngine
+from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import \
+    AnnotateNeurekaWeightMemoryLevel
+from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 from deeploy.tiling import TilerDeployerWrapper
 
 

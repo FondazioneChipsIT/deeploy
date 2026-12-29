@@ -4,11 +4,11 @@
 
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import Pointer, pointer_class, uint8_t, uint16_t, uint32_t
-from deeploy.targets.neureka.templates.conv_template import NeurekaConvTemplate, get_input_addr_offset, \
-    io_strides_from_dimensions
-from deeploy.targets.neureka.tile_constraints.requant_helpers import requant_add_geometrical_constraint, \
-    requant_load_schedule
 from deeploy.targets.pulp.cluster.tile_constraints.conv_tile_constraint import Conv2DTileConstraint
+from deeploy.targets.pulp.neureka.templates.conv_template import NeurekaConvTemplate, get_input_addr_offset, \
+    io_strides_from_dimensions
+from deeploy.targets.pulp.neureka.tile_constraints.requant_helpers import requant_add_geometrical_constraint, \
+    requant_load_schedule
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, TileConstraint, \
     TilingSchedule, VariableReplacementScheme
 

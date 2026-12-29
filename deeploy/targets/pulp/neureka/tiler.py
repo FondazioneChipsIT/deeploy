@@ -3,14 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
-from deeploy.targets.neureka.bindings import neureka_dense_conv2d_bindings, neureka_dw_conv2d_bindings, \
+from deeploy.targets.pulp.neureka.bindings import neureka_dense_conv2d_bindings, neureka_dw_conv2d_bindings, \
     neureka_pw_conv2d_bindings, neureka_rqs_dense_conv2d_bindings, neureka_rqs_dw_conv2d_bindings, \
     neureka_rqs_pw_conv2d_bindings
-from deeploy.targets.neureka.tile_constraints.neureka_dense_constraint import NeurekaDenseConv2DTileConstraint, \
+from deeploy.targets.pulp.neureka.tile_constraints.neureka_dense_constraint import NeurekaDenseConv2DTileConstraint, \
     NeurekaRQSDenseConv2DTileConstraint
-from deeploy.targets.neureka.tile_constraints.neureka_depthwise_constraint import NeurekaDWConv2DTileConstraint, \
+from deeploy.targets.pulp.neureka.tile_constraints.neureka_depthwise_constraint import NeurekaDWConv2DTileConstraint, \
     NeurekaRQSDWConv2DTileConstraint
-from deeploy.targets.neureka.tile_constraints.neureka_pointwise_constraint import NeurekaPWConv2DTileConstraint, \
+from deeploy.targets.pulp.neureka.tile_constraints.neureka_pointwise_constraint import NeurekaPWConv2DTileConstraint, \
     NeurekaRQSPWConv2DTileConstraint
 from deeploy.tiling import tiling_ready_node_bindings
 
