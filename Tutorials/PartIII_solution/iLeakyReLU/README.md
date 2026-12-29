@@ -85,14 +85,14 @@ echo "=== Step 6   (8 cores, SIMD,   tiled)   ==="; python deeployRunner_tiled_s
 
 ### Expected output
 
-Every run reports `Errors: 0 out of 65536`. Cycle counts:
+Every run reports `Errors: 0 out of 65536`. Cycle counts with the clang 20.1.8 toolchain of the Deeploy image:
 
 | Step | Configuration | Cycles | vs baseline |
 |------|---|---|---|
-| baseline | 1 core, scalar, untiled | **2 492 970** | 1.00× |
-| Step 4   | 8 cores, scalar, untiled | **313 541** | 7.95× |
-| Step 5   | 8 cores, scalar, tiled (`--l1=32768`) | **108 090** | 23.06× |
-| Step 6   | 8 cores, SIMD, tiled (`--l1=32768`) | **43 005** | 57.97× |
+| baseline | 1 core, scalar, untiled | **2 295 709** | 1.00× |
+| Step 4   | 8 cores, scalar, untiled | **288 670** | 7.95× |
+| Step 5   | 8 cores, scalar, tiled (`--l1=32768`) | **82 572** | 27.80× |
+| Step 6   | 8 cores, SIMD, tiled (`--l1=32768`) | **33 655** | 68.21× |
 
 If any count drifts by more than a few percent or a run reports any
 errors, something in the deploy is off. Try `./deploy.sh undo`, then

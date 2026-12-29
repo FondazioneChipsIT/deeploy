@@ -193,8 +193,9 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - pre-commit no longer skips files with "runtime" in their name, only `runtime` folders.
 - Moved setuptools minimum from 42 to 77, which is the first version that accepts `pyproject.toml`'s `license = "Apache-2.0"`.
 - A deployer's `name` now prefixes the generated global names (buffers and the I/O arrays). The deployers created their `NetworkContext` without it, so every network was named `DeeployNetwork`, and the Pow template wrote the `DeeployNetwork_` prefix itself. `NetworkContext` rejects a name that is not a C identifier.
-- The Part III lab's `iLeakyReLU-core.patch` applies cleanly again. Its `parsers.py` hunk no longer matched, so `deploy.sh` only got through with its `--3way` fallback.
+- The Part III lab's `iLeakyReLU-core.patch` applies again. Its `parsers.py` hunk no longer matched, even with `--3way`, so `deploy.sh` stopped with an error.
 - The debugging guide points to `fork_transformer` in `bindings.py`, where it is defined, instead of `platform.py`.
+- The Part III cycle tables match the clang 20 toolchain. They were measured with clang 15, which left the kernel loops with a software counter and extra branches; clang 20 makes them hardware loops, so every step is 8 to 24% faster.
 
 ### Removed
 - removed experimental `enable3x3` flag, from Neureka Engine. Now, 3x3 mode is enabled by default.

@@ -605,7 +605,7 @@ Re-run with `--profileTiling`. Compare per-tile kernel cycles to your scalar bas
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
- > In our reference run (`--l1=32768`, shape `(1,16,64,64)`) the end-to-end runtime drops from **108 090 cycles (scalar)** to **43 005 cycles (SIMD)**, a **2.51×** improvement. Why not exactly 4×? Not because the arithmetic failed to vectorise — it did. Disassemble the kernel and the loop body is one post-increment word load, `pv.sra.b` for `v4s s = x >> shift`, and `pv.max.b` for the blend: three instructions per four elements, exactly the packing you asked for. The limit is Amdahl's law. End-to-end time also includes DMA traffic between L2 and L1, per-tile bookkeeping, and the loop's own index and branch overhead, none of which shrink when the arithmetic does. The 4× applies only to the fraction of the runtime the inner loop actually owns. To push closer you'd have to attack that other fraction — larger tiles to amortise the DMA, or double buffering to overlap it with compute — not the kernel body. The full intrinsics inventory lives in `TargetLibraries/third_party/pulp-nn-mixed/XpulpV2/32bit/include/pulp_nn_utils.h`.
+ > In our reference run (`--l1=32768`, shape `(1,16,64,64)`) the end-to-end runtime drops from **82 572 cycles (scalar)** to **33 655 cycles (SIMD)**, a **2.45×** improvement. Why not exactly 4×? Not because the arithmetic failed to vectorise — it did. Disassemble the kernel and the loop body is a post-increment word load, `pv.sra.b` for `v4s s = x >> shift`, `pv.max.b` for the blend and a post-increment word store: four instructions per four elements, in a hardware loop (`lp.setup`) with no index or branch overhead, exactly the packing you asked for. The limit is Amdahl's law. End-to-end time also includes DMA traffic between L2 and L1 and per-tile bookkeeping, neither of which shrinks when the arithmetic does. The 4× applies only to the fraction of the runtime the inner loop actually owns. To push closer you'd have to attack that other fraction — larger tiles to amortise the DMA, or double buffering to overlap it with compute — not the kernel body. The full intrinsics inventory lives in `TargetLibraries/third_party/pulp-nn-mixed/XpulpV2/32bit/include/pulp_nn_utils.h`.
 
 </details>
 
@@ -625,14 +625,14 @@ python deeployRunner_tiled_siracusa.py  -t Tests/Kernels/Integer/LeakyReLU/Regul
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
- > Our reference run on shape `(1, 16, 64, 64)` = 65 536 elements with `--l1=32768`:
+ > Our reference run on shape `(1, 16, 64, 64)` = 65 536 elements with `--l1=32768`, built with the clang 20.1.8 toolchain of the Deeploy image:
  >
  > | Step | Configuration | Cycles | vs baseline | vs previous step |
  > |------|---|---|---|---|
- > | baseline | 1 core, scalar, untiled | 2 492 970 | 1.00× | n/a |
- > | Step 4 | 8 cores, scalar, untiled | 313 541 | **7.95×** | 7.95× |
- > | Step 5 | 8 cores, scalar, tiled       | 108 090 | **23.06×** | 2.90× |
- > | Step 6 | 8 cores, SIMD,  tiled        |  43 005 | **57.97×** | 2.51× |
+ > | baseline | 1 core, scalar, untiled | 2 295 709 | 1.00× | n/a |
+ > | Step 4 | 8 cores, scalar, untiled | 288 670 | **7.95×** | 7.95× |
+ > | Step 5 | 8 cores, scalar, tiled       |  82 572 | **27.80×** | 3.50× |
+ > | Step 6 | 8 cores, SIMD,  tiled        |  33 655 | **68.21×** | 2.45× |
  >
  > Most of the win comes from parallelizing across cores (Step 4) and moving the working set into L1 (Step 5). SIMD is the last lever to pull and contributes ~2.5× on top. The takeaway: for memory-bound elementwise ops, **getting data close to the compute (Step 5)** and **using all the cores (Step 4)** dwarf the SIMD win. Always choose your optimization order accordingly when you tackle a new operator.
 
