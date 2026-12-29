@@ -5,8 +5,8 @@
 import copy
 
 from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
-    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, \
-    TransposeTileConstraint, UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, UnaryTileConstraint, \
+    iRMSNormTileConstraint
 from deeploy.targets.pulpopen.bindings import pulp_add_bindings, pulp_batch_norm_bindings, pulp_concat_bindings, \
     pulp_float_conv2d_bindings, pulp_float_conv_transpose2d_bindings, pulp_float_dw_conv2d_bindings, \
     pulp_float_gelu_binding, pulp_float_gelu_grad_binding, pulp_float_gemm_bindings, pulp_gather_bindings, \
@@ -87,10 +87,10 @@ pulp_rq_add_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = p
                                                                tile_constraint = AddTileConstraint())
 
 pulp_i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_i_hardswish_bindings,
-                                                                    tile_constraint = iHardswishTileConstraint())
+                                                                    tile_constraint = UnaryTileConstraint())
 
 pulp_rqs_i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_rqs_i_hardswish_bindings,
-                                                                        tile_constraint = RQSiHardswishTileConstraint())
+                                                                        tile_constraint = UnaryTileConstraint())
 
 _basic_flatten_bindings = copy.deepcopy(pulp_reshape_bindings)
 
@@ -125,7 +125,7 @@ pulp_i_rms_norm_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings
                                                                    tile_constraint = iRMSNormTileConstraint())
 
 pulp_i_rqs_gelu_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_i_rqs_gelu_bindings,
-                                                                   tile_constraint = RQSiGELUTileConstraint())
+                                                                   tile_constraint = UnaryTileConstraint())
 
 pulp_mul_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_mul_bindings,
                                                             tile_constraint = MulTileConstraint())

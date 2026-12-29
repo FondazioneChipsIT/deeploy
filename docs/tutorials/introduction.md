@@ -548,7 +548,7 @@ python deeployRunner_tiled_siracusa.py -t Tests/Kernels/Integer/LeakyReLU/Regula
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Hint on the constraint itself</span></summary>
 
- > If you want a worked example of a unary quantized op, see `deeploy/stdlib/tile_constraints/i_hardswish.py`.
+ > If you want a worked example of a unary op, see `deeploy/stdlib/tile_constraints/unary.py`.
 
 </details>
 

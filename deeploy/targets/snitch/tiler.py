@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
-    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, iHardswishTileConstraint, \
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, UnaryTileConstraint, \
     iRMSNormTileConstraint
 from deeploy.targets.snitch.bindings import snitch_add_bindings, snitch_concat_bindings, snitch_div_bindings, \
     snitch_gather_bindings, snitch_gemm_bindings, snitch_hard_swish_bindings, snitch_i_no_norm_bindings, \
@@ -32,7 +32,7 @@ snitch_rms_norm_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings
                                                                    tile_constraint = iRMSNormTileConstraint())
 
 snitch_hard_swish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = snitch_hard_swish_bindings,
-                                                                     tile_constraint = iHardswishTileConstraint())
+                                                                     tile_constraint = UnaryTileConstraint())
 
 snitch_div_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = snitch_div_bindings,
                                                               tile_constraint = MulTileConstraint())

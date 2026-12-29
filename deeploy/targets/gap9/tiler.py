@@ -11,8 +11,8 @@ instead of the low-level MCHAN API.
 import copy
 
 from deeploy.stdlib.tile_constraints import AddTileConstraint, ConcatTileConstraint, GatherTileConstraint, \
-    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, RQSiGELUTileConstraint, RQSiHardswishTileConstraint, \
-    TransposeTileConstraint, UnaryTileConstraint, iHardswishTileConstraint, iRMSNormTileConstraint
+    MatMulTileConstraint, MulTileConstraint, NOPTileConstraint, TransposeTileConstraint, UnaryTileConstraint, \
+    iRMSNormTileConstraint
 from deeploy.targets.gap9.bindings import gap9_add_bindings, gap9_concat_bindings, gap9_float_conv2d_bindings, \
     gap9_float_dw_conv2d_bindings, gap9_float_gelu_binding, gap9_float_gemm_bindings, gap9_gather_bindings, \
     gap9_layernorm_binding, gap9_mat_mul_bindings, gap9_max_pool2d_bindings, gap9_mul_bindings, \
@@ -75,10 +75,10 @@ gap9_rq_add_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = g
                                                                tile_constraint = AddTileConstraint())
 
 gap9i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9i_hardswish_bindings,
-                                                                   tile_constraint = iHardswishTileConstraint())
+                                                                   tile_constraint = UnaryTileConstraint())
 
 gap9_rqs_i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9_rqs_i_hardswish_bindings,
-                                                                        tile_constraint = RQSiHardswishTileConstraint())
+                                                                        tile_constraint = UnaryTileConstraint())
 
 _gap9_flatten_bindings = copy.deepcopy(gap9_reshape_bindings)
 
@@ -110,7 +110,7 @@ gap9i_rms_norm_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings 
                                                                   tile_constraint = iRMSNormTileConstraint())
 
 gap9i_rqs_gelu_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9i_rqs_gelu_bindings,
-                                                                  tile_constraint = RQSiGELUTileConstraint())
+                                                                  tile_constraint = UnaryTileConstraint())
 
 gap9_mul_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = gap9_mul_bindings,
                                                             tile_constraint = MulTileConstraint())
