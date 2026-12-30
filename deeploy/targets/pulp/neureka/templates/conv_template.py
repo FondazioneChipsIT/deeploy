@@ -298,7 +298,7 @@ neureka_task_t task = {
                 .d1 = ${dim_im_out_y_stride},
                 .d2 = ${dim_im_out_x_stride}
             },
-            task.data.cfg.weights_stride = (neureka_stride_t) {
+            .weights_stride = (neureka_stride_t) {
                 .d0 = ${weightStrideD0},
                 .d1 = ${weightStrideD1},
                 .d2 = ${weightStrideD2}
