@@ -19,7 +19,7 @@ end-to-end, and unblock students who get stuck.
 | `iLeakyReLUParser.py` | Full parser class for `deeploy/targets/pulp/cluster/parsers.py` |
 | `i_leaky_relu_template.py` | Full Mako template for `deeploy/targets/pulp/cluster/templates/` |
 | `i_leaky_relu_tile_constraint.py` | Full tile + perf constraint for `deeploy/targets/pulp/cluster/tile_constraints/` |
-| `iLeakyReLU-core.patch` | The edits that wire the op into `parsers.py`, `bindings.py`, `tiler.py`, `platform.py` and `DeeployPULPMath.h` |
+| `iLeakyReLU-core.patch` | The edits that wire the op into `parsers.py`, `bindings.py` and `DeeployPULPMath.h` |
 | `deploy.sh` | One-shot script that copies the kernel/template/constraint into the live tree and applies `iLeakyReLU-core.patch` with `git apply` |
 
 ## Quick start (TA workflow)
@@ -104,7 +104,5 @@ re-deploy from scratch.
 duplicated here, i.e. `deploy.sh` is the source of truth.
 
 - `deeploy/targets/pulp/cluster/parsers.py`: appends `iLeakyReLUParser` and imports `numpy` and `NodeParser`
-- `deeploy/targets/pulp/pulpopen/bindings.py`: appends `pulp_i_leaky_relu_bindings`
-- `deeploy/targets/pulp/pulpopen/tiler.py`: appends `pulp_i_leaky_relu_tiling_ready_bindings`
-- `deeploy/targets/pulp/pulpopen/platform.py`: adds parser/layer imports, mapper, and `pulp_mapping` entry
+- `deeploy/targets/pulp/cluster/bindings.py`: adds the parser, template and tile constraint imports, and in `cluster_mapping` the bindings, tiling-ready bindings, mapper and mapping entry
 - `TargetLibraries/pulp/cluster/inc/DeeployPULPMath.h`: adds the kernel include

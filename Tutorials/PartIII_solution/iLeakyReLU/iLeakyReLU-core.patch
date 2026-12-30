@@ -8,6 +8,66 @@ index 31dcb86..f8c1b63 100644
 
 +#include "kernel/iLeakyReLU.h"
  #endif // __DEEPLOY_MATH_HEADER_
+diff --git a/deeploy/targets/pulp/cluster/bindings.py b/deeploy/targets/pulp/cluster/bindings.py
+index 7164651..31602e3 100644
+--- a/deeploy/targets/pulp/cluster/bindings.py
++++ b/deeploy/targets/pulp/cluster/bindings.py
+@@ -42,9 +42,11 @@ from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling
+ from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_microbenchmark import PULPMicrobenchmark
+ from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
+ from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
++from deeploy.targets.pulp.cluster.parsers import iLeakyReLUParser
+ from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DParser, PULPConvTranspose2DParser, \
+     PULPDWConv1DParser, PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, \
+     PULPMatrixVecParser, PULPPWConv2DParser, PULPReduceMeanParser, PULPStemConv2DParser, PULPTallGEMMParser
++from deeploy.targets.pulp.cluster.templates import i_leaky_relu_template
+ from deeploy.targets.pulp.cluster.templates import conv_template, conv_transpose_template, float_add_template, \
+     float_conv_template, float_gelu_template, float_gemm_template, float_layernorm_template, float_mat_mul_template, \
+     float_max_pool_template, float_mul_template, float_reduce_mean_template, float_relu_template, \
+@@ -75,6 +77,7 @@ from deeploy.targets.pulp.cluster.tile_constraints.slice_constraint import Slice
+ from deeploy.targets.pulp.cluster.tile_constraints.softmax_cross_entropy_tile_constraint import \
+     SoftmaxCrossEntropyGradTileConstraint, SoftmaxCrossEntropyTileConstraint
+ from deeploy.targets.pulp.cluster.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
++from deeploy.targets.pulp.cluster.tile_constraints.i_leaky_relu_tile_constraint import iLeakyReLUTileConstraint
+ from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker, PULPLinearChecker, PULPMaxPoolChecker, \
+     PULPRequantShiftChecker
+ from deeploy.tiling import AsyncDma, TilingVariableReplacement, TilingVariableReplacementUpdate, \
+@@ -531,6 +534,10 @@ def cluster_mapping(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> dict[str, ONNXL
+         NodeBinding(HardswishChecker([pointer_class(int8_t)], [pointer_class(int32_t)]),
+                     i_hardswish_template.reference_template, cluster_transformer)
+     ]
++    i_leaky_relu_bindings = [
++        NodeBinding(GELUChecker([pointer_class(int8_t)], [pointer_class(int8_t)]),
++                    i_leaky_relu_template.reference_template, fork_transformer)
++    ]
+     rqs_i_hardswish_bindings = [
+         NodeBinding(
+             RQHardswishChecker(
+@@ -646,6 +653,8 @@ def cluster_mapping(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> dict[str, ONNXL
+
+     i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = i_hardswish_bindings,
+                                                                    tile_constraint = UnaryTileConstraint())
++    i_leaky_relu_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = i_leaky_relu_bindings,
++                                                                    tile_constraint = iLeakyReLUTileConstraint())
+
+     rqs_i_hardswish_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = rqs_i_hardswish_bindings,
+                                                                        tile_constraint = UnaryTileConstraint())
+@@ -792,6 +801,7 @@ def cluster_mapping(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> dict[str, ONNXL
+     i_rms_norm_mapper = NodeMapper(iRMSNormParser(), i_rms_norm_tiling_ready_bindings)
+
+     i_hardswish_mapper = NodeMapper(iHardswishParser(), i_hardswish_tiling_ready_bindings)
++    i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), i_leaky_relu_tiling_ready_bindings)
+     rqs_i_hardswish_mapper = NodeMapper(RQSiHardswishParser(), rqs_i_hardswish_tiling_ready_bindings)
+     softmax_cross_entropy_loss_mapper = NodeMapper(SoftmaxCrossEntropyLossParser(),
+                                                    softmax_cross_entropy_tiling_ready_bindings)
+@@ -845,6 +855,7 @@ def cluster_mapping(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> dict[str, ONNXL
+         'Concat': ConcatLayer([concat_mapper]),
+         'iRMSNorm': iRMSNormLayer([i_rms_norm_mapper]),
+         'iHardswish': iHardswishLayer([i_hardswish_mapper]),
++        'iLeakyReLU': iHardswishLayer([i_leaky_relu_mapper]),
+         'RequantizediHardswish': RQSiHardswishLayer([rqs_i_hardswish_mapper]),
+         'Quant': QuantLayer([quant_mapper]),
+         'Dequant': QuantLayer([dequant_mapper]),
 diff --git a/deeploy/targets/pulp/cluster/parsers.py b/deeploy/targets/pulp/cluster/parsers.py
 index cef253f..9481ada 100644
 --- a/deeploy/targets/pulp/cluster/parsers.py
@@ -62,74 +122,3 @@ index cef253f..9481ada 100644
 +        self.op_repr['data_out'] = data_out.name
 +        self.op_repr['size'] = int(np.prod(data_in.shape))
 +        return ctxt, True
-diff --git a/deeploy/targets/pulp/pulpopen/bindings.py b/deeploy/targets/pulp/pulpopen/bindings.py
-index 971c7ad..927655a 100644
---- a/deeploy/targets/pulp/pulpopen/bindings.py
-+++ b/deeploy/targets/pulp/pulpopen/bindings.py
-@@ -23,6 +23,7 @@ from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_synch
- from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
- from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_microbenchmark import PULPMicrobenchmark
- from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_profile_untiled import PULPProfileUntiled
-+from deeploy.targets.pulp.cluster.templates import i_leaky_relu_template
- from deeploy.targets.pulp.cluster.templates import conv_template, conv_transpose_template, float_add_template, \
-     float_conv_template, float_gelu_template, float_gemm_template, float_layernorm_template, float_mat_mul_template, \
-     float_max_pool_template, float_mul_template, float_reduce_mean_template, float_relu_template, \
-@@ -523,3 +524,9 @@ basic_dequant_bindings = [
-     NodeBinding(DequantChecker([pointer_class(int32_t)], [pointer_class(float32_t)]),
-                 dequant_template.reference_template, fork_transformer),
- ]
-+
-+
-+pulp_i_leaky_relu_bindings = [
-+    NodeBinding(GELUChecker([pointer_class(int8_t)], [pointer_class(int8_t)]), i_leaky_relu_template.reference_template,
-+                fork_transformer)
-+]
-diff --git a/deeploy/targets/pulp/pulpopen/platform.py b/deeploy/targets/pulp/pulpopen/platform.py
-index 8b4d46e..97d899a 100644
---- a/deeploy/targets/pulp/pulpopen/platform.py
-+++ b/deeploy/targets/pulp/pulpopen/platform.py
-@@ -49,6 +49,8 @@ from deeploy.targets.pulp.pulpopen.tiler import pulp_add_tiling_ready_bindings,
-     pulp_slice_tiling_ready_bindings, pulp_softmax_cross_entropy_grad_tiling_ready_bindings, \
-     pulp_softmax_cross_entropy_tiling_ready_bindings, pulp_softmax_grad_tiling_ready_bindings, \
-     pulp_softmax_tiling_ready_bindings, pulp_transpose_tiling_ready_bindings, pulp_uniform_rqs_tiling_ready_bindings
-+from deeploy.targets.pulp.cluster.parsers import iLeakyReLUParser
-+from deeploy.targets.pulp.pulpopen.tiler import pulp_i_leaky_relu_tiling_ready_bindings
- from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
-     PULPVariableBuffer
-
-@@ -106,6 +108,7 @@ slice_mapper = NodeMapper(SliceParser(), pulp_slice_tiling_ready_bindings)
- i_rms_norm_mapper = NodeMapper(iRMSNormParser(), pulp_i_rms_norm_tiling_ready_bindings)
-
- i_hardswish_mapper = NodeMapper(iHardswishParser(), pulp_i_hardswish_tiling_ready_bindings)
-+i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), pulp_i_leaky_relu_tiling_ready_bindings)
- rqs_i_hardswish_mapper = NodeMapper(RQSiHardswishParser(), pulp_rqs_i_hardswish_tiling_ready_bindings)
- softmax_cross_entropy_loss_mapper = NodeMapper(SoftmaxCrossEntropyLossParser(),
-                                                pulp_softmax_cross_entropy_tiling_ready_bindings)
-@@ -158,6 +161,7 @@ pulp_mapping = {
-     'Concat': ConcatLayer([concat_mapper]),
-     'iRMSNorm': iRMSNormLayer([i_rms_norm_mapper]),
-     'iHardswish': iHardswishLayer([i_hardswish_mapper]),
-+    'iLeakyReLU': iHardswishLayer([i_leaky_relu_mapper]),
-     'RequantizediHardswish': RQSiHardswishLayer([rqs_i_hardswish_mapper]),
-     'Quant': QuantLayer([quant_mapper]),
-     'Dequant': QuantLayer([dequant_mapper]),
-diff --git a/deeploy/targets/pulp/pulpopen/tiler.py b/deeploy/targets/pulp/pulpopen/tiler.py
-index 9971e2b..17824d2 100644
---- a/deeploy/targets/pulp/pulpopen/tiler.py
-+++ b/deeploy/targets/pulp/pulpopen/tiler.py
-@@ -30,6 +30,8 @@ from deeploy.targets.pulp.cluster.tile_constraints.slice_constraint import Slice
- from deeploy.targets.pulp.cluster.tile_constraints.softmax_cross_entropy_tile_constraint import \
-     SoftmaxCrossEntropyGradTileConstraint, SoftmaxCrossEntropyTileConstraint
- from deeploy.targets.pulp.cluster.tile_constraints.stem_conv_tile_constraint import RQStemConv2DTileConstraint
-+from deeploy.targets.pulp.cluster.tile_constraints.i_leaky_relu_tile_constraint import iLeakyReLUTileConstraint
-+from deeploy.targets.pulp.pulpopen.bindings import pulp_i_leaky_relu_bindings
- from deeploy.targets.pulp.pulpopen.bindings import pulp_add_bindings, pulp_batch_norm_bindings, pulp_concat_bindings, \
-     pulp_float_conv2d_bindings, pulp_float_conv_transpose2d_bindings, pulp_float_dw_conv2d_bindings, \
-     pulp_float_gelu_binding, pulp_float_gelu_grad_binding, pulp_float_gemm_bindings, pulp_gather_bindings, \
-@@ -182,3 +184,6 @@ pulp_pad1d_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pu
-
- pulp_pad2d_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_pad2d_bindings,
-                                                               tile_constraint = Pad2DTileConstraint())
-+
-+pulp_i_leaky_relu_tiling_ready_bindings = tiling_ready_node_bindings(node_bindings = pulp_i_leaky_relu_bindings,
-+                                                                     tile_constraint = iLeakyReLUTileConstraint())

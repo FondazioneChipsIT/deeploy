@@ -37,8 +37,8 @@ undo)
 	echo "Undoing iLeakyReLU additions..."
 	# Three cases. Only the first two are safe to clean up after: if the patch
 	# is still (partly) in the tree we must keep the copied files, because
-	# bindings.py imports the template, tiler.py imports the tile constraint
-	# and DeeployPULPMath.h includes the kernel header. Deleting them under a
+	# bindings.py imports the template and the tile constraint, and
+	# DeeployPULPMath.h includes the kernel header. Deleting them under a
 	# retained patch leaves a tree that cannot import or compile.
 	if git -C "$ROOT" apply --reverse --check "$PATCH" 2>/dev/null; then
 		git -C "$ROOT" apply --reverse "$PATCH"

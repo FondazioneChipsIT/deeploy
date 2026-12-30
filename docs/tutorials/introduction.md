@@ -452,7 +452,9 @@ Three small pieces wire the parser to the kernel.
 
 </details>
 
-**2. Binding.** In `deeploy/targets/pulp/pulpopen/bindings.py`, define a `pulp_i_leaky_relu_bindings` list. A binding is a 3-tuple of *(TypeChecker, Template, CodeTransformation)*. For our `int8 → int8` op, reuse `GELUChecker` (same `int8 → int8` signature, and it propagates signedness) and `fork_transformer` (forks the kernel call across the 8 cluster cores). Also add the matching import for your template.
+The binding and the mapper both go in `deeploy/targets/pulp/cluster/bindings.py`, inside the `cluster_mapping` function. It builds the operator mapping of the PULP cluster from the DMAs it is given, so PULP-Open and GAP9 share it.
+
+**2. Binding.** In `cluster_mapping`, define an `i_leaky_relu_bindings` list. A binding is a 3-tuple of *(TypeChecker, Template, CodeTransformation)*. For our `int8 → int8` op, reuse `GELUChecker` (same `int8 → int8` signature, and it propagates signedness) and `fork_transformer` (forks the kernel call across the 8 cluster cores; `cluster_mapping` builds it in its first line). Also add the matching import for your template.
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
@@ -461,20 +463,20 @@ Three small pieces wire the parser to the kernel.
  > ```python
  > from deeploy.targets.pulp.cluster.templates import i_leaky_relu_template
  > ```
- > Then append the binding list:
+ > Then, in `cluster_mapping`, add the binding list next to `i_hardswish_bindings`:
  > ```python
- > pulp_i_leaky_relu_bindings = [
- >     NodeBinding(
- >         GELUChecker([pointer_class(int8_t)], [pointer_class(int8_t)]),
- >         i_leaky_relu_template.reference_template,
- >         fork_transformer)
- > ]
+ >     i_leaky_relu_bindings = [
+ >         NodeBinding(
+ >             GELUChecker([pointer_class(int8_t)], [pointer_class(int8_t)]),
+ >             i_leaky_relu_template.reference_template,
+ >             fork_transformer)
+ >     ]
  > ```
  > **Why `GELUChecker`?** A checker doesn't only match types, it also declares whether the output is signed. `ReluChecker` hard-codes *unsigned*, which is right for ReLU but wrong here: LeakyReLU keeps negative values, about half of our output. `GELUChecker` has the same `int8 → int8` signature and propagates the input's signedness instead. **Why `fork_transformer`?** It wraps the emitted kernel call into `pi_cl_team_fork(NUM_CORES, ...)`, which is exactly what our multi-core kernel expects.
 
 </details>
 
-**3. Mapper.** In `deeploy/targets/pulp/pulpopen/platform.py`, define `i_leaky_relu_mapper` (a `NodeMapper` that pairs your parser with the binding list) and register the ONNX op name in `pulp_mapping`. Reuse `iHardswishLayer` (a trivial `ONNXLayer` that does no extra shape/cost work, i.e. same shape as ours).
+**3. Mapper.** Still in `cluster_mapping`, define `i_leaky_relu_mapper` (a `NodeMapper` that pairs your parser with the binding list) and register the ONNX op name in the mapping it returns. Reuse `iHardswishLayer` (a trivial `ONNXLayer` that does no extra shape/cost work, i.e. same shape as ours).
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
@@ -483,21 +485,20 @@ Three small pieces wire the parser to the kernel.
  > ```python
  > from deeploy.targets.pulp.cluster.parsers import iLeakyReLUParser   # add to the list
  > from deeploy.stdlib.layers import iHardswishLayer            # already imported
- > from deeploy.targets.pulp.pulpopen.bindings import pulp_i_leaky_relu_bindings  # add to the list
  > ```
- > ⚠️ All three imports are required. The parser import in particular is easy to
- > miss because `platform.py` pulls the PULP parsers in via a single wrapped
+ > ⚠️ Both imports are required. The parser import in particular is easy to
+ > miss because `bindings.py` pulls the PULP parsers in via a single wrapped
  > multi-line `from ... import` block: append `iLeakyReLUParser` inside that block
  > (or add a separate import line). Forgetting it fails at *import* time with
  > `NameError: name 'iLeakyReLUParser' is not defined`, which breaks **every** PULP
  > runner, not just your new op.
  > Mapper definition (next to `i_hardswish_mapper`):
  > ```python
- > i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), pulp_i_leaky_relu_bindings)
+ >     i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), i_leaky_relu_bindings)
  > ```
- > `pulp_mapping` entry (next to `'iHardswish'`):
+ > Mapping entry (next to `'iHardswish'`):
  > ```python
- > 'iLeakyReLU': iHardswishLayer([i_leaky_relu_mapper]),
+ >         'iLeakyReLU': iHardswishLayer([i_leaky_relu_mapper]),
  > ```
 
 </details>
@@ -512,31 +513,28 @@ Do you observe any mismatches? How many cycles does the execution take?
 
 Open `i_leaky_relu_tile_constraint.py`. It already subclasses `UnaryTileConstraint`, so the geometry (input dim == output dim per axis) and the schedule serializer come for free. Leave the body empty for now (the performance constraint comes in Step 6a).
 
-Drop the file into `deeploy/targets/pulp/cluster/tile_constraints/`. Then **register the tiling-ready binding** in `deeploy/targets/pulp/pulpopen/tiler.py`: wrap your binding list with `tiling_ready_node_bindings(...)` so Deeploy knows which constraint to apply, and finally update the mapper in `platform.py` to use the tiling-ready variant.
+Drop the file into `deeploy/targets/pulp/cluster/tile_constraints/`. Then **register the tiling-ready binding** in `cluster_mapping`: wrap your binding list with `tiling_ready_node_bindings(...)` so Deeploy knows which constraint to apply, and finally update the mapper to use the tiling-ready variant.
 
 <details>
  <summary><span style="font-weight: bold; font-size: 1.3em;">Solution</span></summary>
 
- > In `tiler.py`, add the imports near the other tile-constraint imports:
+ > In `bindings.py`, add the import near the other tile-constraint imports:
  > ```python
  > from deeploy.targets.pulp.cluster.tile_constraints.i_leaky_relu_tile_constraint \
  >     import iLeakyReLUTileConstraint
- > from deeploy.targets.pulp.pulpopen.bindings import pulp_i_leaky_relu_bindings
  > ```
- > Then append the binding bundle:
+ > Then, in `cluster_mapping`, add the binding bundle next to the other
+ > tiling-ready bindings:
  > ```python
- > pulp_i_leaky_relu_tiling_ready_bindings = tiling_ready_node_bindings(
- >     node_bindings = pulp_i_leaky_relu_bindings,
- >     tile_constraint = iLeakyReLUTileConstraint())
+ >     i_leaky_relu_tiling_ready_bindings = tiling_ready_node_bindings(
+ >         node_bindings = i_leaky_relu_bindings,
+ >         tile_constraint = iLeakyReLUTileConstraint())
  > ```
- > In `platform.py`, swap the Step 4 binding import for the tiling-ready one and
- > change the mapper:
+ > and change the mapper:
  > ```python
- > from deeploy.targets.pulp.pulpopen.tiler import pulp_i_leaky_relu_tiling_ready_bindings  # add to the list
- >
- > i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), pulp_i_leaky_relu_tiling_ready_bindings)
+ >     i_leaky_relu_mapper = NodeMapper(iLeakyReLUParser(), i_leaky_relu_tiling_ready_bindings)
  > ```
- > Reference pattern: `pulp_i_hardswish_tiling_ready_bindings` in the same file.
+ > Reference pattern: `i_hardswish_tiling_ready_bindings` in the same function.
 
 </details>
 
