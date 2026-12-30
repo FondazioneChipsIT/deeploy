@@ -10,6 +10,7 @@ import onnx_graphsurgeon as gs
 from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDeployer, TopologyOptimizer, \
     VariableBuffer
 from deeploy.data_types import Pointer
+from deeploy.engines import EngineColoringDeployer
 from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, TransposeConstOptPass, \
     TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
 from deeploy.targets.pulp.cluster.engine import PULPEngine
@@ -25,7 +26,7 @@ load_file_to_ram(${locPtr}, "${extName}.hex");
 """)
 
 
-class PULPDeployer(SignPropDeployer):
+class PULPDeployer(SignPropDeployer, EngineColoringDeployer):
 
     def __init__(self,
                  graph: gs.Graph,
@@ -37,6 +38,24 @@ class PULPDeployer(SignPropDeployer):
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
                  input_offsets = {}):
+        engines: list[PULPEngine] = deployment_platform.engines
+        passes = [
+            *lowering_optimizer.passes,
+            *(_pass for engine in engines for _pass in engine.optimizer_passes()),
+            TransposeMatmulInputsPass(),
+            PULPNCHWtoNHWCPass(engines, default_channels_first),
+            TransposeSplitPass(),
+            RQAddTransposeSquashPass(),
+            TransposeSplitPass(),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            ReshapeConstOptPass(),
+            TransposeNoPermOptPass(),
+            RemoveGlobalOutputReshapePass(),
+            *(_pass for engine in engines for _pass in engine.lowering_passes(default_channels_first)),
+        ]
+        lowering_optimizer = TopologyOptimizer(passes, name = lowering_optimizer.name)
+
         super().__init__(graph,
                          deployment_platform,
                          input_types,
@@ -47,24 +66,9 @@ class PULPDeployer(SignPropDeployer):
                          deeploy_state_dir = deeploy_state_dir,
                          input_offsets = input_offsets)
 
-        self.lowering_optimizer.passes += [
-            TransposeMatmulInputsPass(),
-            PULPNCHWtoNHWCPass(self.platform.engines, self.default_channels_first),
-            TransposeSplitPass(),
-            RQAddTransposeSquashPass(),
-            TransposeSplitPass(),
-            TransposeMergePass(),
-            TransposeConstOptPass(),
-            ReshapeConstOptPass(),
-            TransposeNoPermOptPass(),
-            RemoveGlobalOutputReshapePass(),
-        ]
-
     def bind(self) -> bool:
         for layer in self.layer_binding.values():
-            engine = self._select_engine(layer.node)
-            if isinstance(engine, PULPEngine):
-                engine.annotate(layer.mapper.parser.op_repr)
+            self._select_engine(layer.node).annotate(layer.mapper.parser.op_repr)
         return super().bind()
 
     def generate_buffer_allocation_code(self) -> str:

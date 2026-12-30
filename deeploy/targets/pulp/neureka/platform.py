@@ -4,20 +4,14 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, NetworkContext, NodeTemplate, TopologyOptimizer
+from deeploy import ConstantBuffer, NetworkContext, NodeTemplate
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
-from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
 from deeploy.targets.pulp.neureka.engine import NeurekaEngine
 from deeploy.targets.pulp.neureka.templates.allocate_template import neureka_generic_global_init_template
 from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
-    pulp_include_list, pulp_mapping, pulp_optimizer
+    pulp_include_list, pulp_mapping
 from deeploy.targets.pulp.soc.buffers import PULPStructBuffer, PULPTransientBuffer, PULPVariableBuffer
-
-neureka_optimizer = TopologyOptimizer([
-    *pulp_optimizer.passes,
-    RequantizedGemmToPwPass(),
-], name = "NeurekaOptimizer")
 
 
 class NeurekaConstantBuffer(ConstantBuffer):

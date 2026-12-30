@@ -4,8 +4,9 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import NodeMapper
+from deeploy import NodeMapper, TopologyOptimizationPass
 from deeploy.stdlib.layers import ConvLayer
+from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.pulp.cluster.engine import PULPEngine
 from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer
 from deeploy.targets.pulp.neureka.parsers import NeurekaDenseConv2DParser, NeurekaDWConv2DParser, \
@@ -14,6 +15,8 @@ from deeploy.targets.pulp.neureka.tiler import neureka_dense_conv2d_tiling_ready
     neureka_dw_conv2d_tiling_ready_bindings, neureka_pw_conv2d_tiling_ready_bindings, \
     neureka_rqs_dense_conv2d_tiling_ready_bindings, neureka_rqs_dw_conv2d_tiling_ready_bindings, \
     neureka_rqs_pw_conv2d_tiling_ready_bindings
+from deeploy.targets.pulp.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
+    NeurekaOptimizationPass
 
 neureka_rqnt_pw_conv2d_mapper = NodeMapper(NeurekaRQSPWConv2DParser(), neureka_rqs_pw_conv2d_tiling_ready_bindings)
 neureka_pw_conv2d_mapper = NodeMapper(NeurekaPWConv2DParser(), neureka_pw_conv2d_tiling_ready_bindings)
@@ -55,6 +58,12 @@ class NeurekaEngine(PULPEngine):
         super().__init__(name, mapping, init_code, include_list)
 
         self.enable_strides = enable_strides
+
+    def optimizer_passes(self) -> list[TopologyOptimizationPass]:
+        return [RequantizedGemmToPwPass()]
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [ConvEngineDiscolorationPass(), NeurekaOptimizationPass(default_channels_first, self.name)]
 
     @staticmethod
     def _is_supported_conv_node(node: gs.Node) -> bool:

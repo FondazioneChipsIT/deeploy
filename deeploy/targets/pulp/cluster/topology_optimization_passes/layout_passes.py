@@ -203,10 +203,7 @@ def _engine_conv_layout_fun(graph: gs.Graph, match: Match, name: str, engines: S
                             default_channels_first: bool) -> gs.Graph:
     node = next(iter((match.nodes_map.values())))
 
-    if "engine" in node.attrs:
-        engine = next((engine for engine in engines if engine.name == node.attrs["engine"]), None)
-    else:
-        engine = next((engine for engine in engines if node.op in engine.mapping), None)
+    engine = next((engine for engine in engines if engine.name == node.attrs.get("engine")), None)
     layout_fun = None if engine is None else engine.conv_layout(step)
     if layout_fun is None:
         return graph

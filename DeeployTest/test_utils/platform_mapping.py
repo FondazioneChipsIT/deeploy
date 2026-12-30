@@ -18,9 +18,7 @@ from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
 from deeploy.targets.mempool.deployer import MemPoolDeployer
 from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
 from deeploy.targets.pulp.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
-from deeploy.targets.pulp.neureka.deployer import NeurekaDeployer
-from deeploy.targets.pulp.neureka.platform import MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper, \
-    NeurekaPlatform, neureka_optimizer
+from deeploy.targets.pulp.neureka.platform import MemoryNeurekaPlatformWrapper, NeurekaPlatform
 from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
 from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
     pulp_optimizer
@@ -213,23 +211,6 @@ def map_deployer(platform: DeploymentPlatform,
                                  default_channels_first = default_channels_first,
                                  deeploy_state_dir = deeploy_state_dir,
                                  input_offsets = input_offsets)
-
-    elif isinstance(platform, (NeurekaPlatform, MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper)):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = neureka_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = NeurekaDeployer(graph,
-                                   platform,
-                                   input_types,
-                                   lowering_optimizer,
-                                   scheduler,
-                                   name = name,
-                                   default_channels_first = default_channels_first,
-                                   deeploy_state_dir = deeploy_state_dir)
 
     elif isinstance(platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper, GAP9Platform,
                                MemoryGAP9Platform, MemoryGAP9PlatformWrapper)):
