@@ -13,7 +13,8 @@ from deeploy.data_types import BaseType, Pointer, minimal_integer_type, pointer_
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
     MemoryHierarchy, MemoryLevel, MemoryPlatformWrapper
 from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, pulp_optimizer
+from deeploy.targets.pulp.pulpopen.platform import pulp_optimizer
+from deeploy.targets.pulp.siracusa.platform import MemorySiracusaPlatform
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \
@@ -287,7 +288,7 @@ def setup_pulp_deployer(default_memory: str, target_memory: str, graph: gs.Graph
     memory_hierarchy = MemoryHierarchy(memory_levels)
     memory_hierarchy.set_default_memory_level(default_memory)
 
-    platform = MemoryPULPPlatform(memory_hierarchy, memory_level_map[target_memory])
+    platform = MemorySiracusaPlatform(memory_hierarchy, memory_level_map[target_memory])
 
     deployer = PULPDeployer(graph,
                             platform,

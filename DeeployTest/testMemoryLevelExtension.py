@@ -20,7 +20,8 @@ from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_m
 from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping, generic_optimizer
 from deeploy.targets.mempool.platform import MemPoolEngine, MemPoolPlatform, mempool_mapping, mempool_optimizer
 from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
-from deeploy.targets.pulp.pulpopen.platform import PULPPlatform, pulp_include_list, pulp_mapping, pulp_optimizer
+from deeploy.targets.pulp.pulpopen.platform import PULPPlatform, pulp_optimizer
+from deeploy.targets.pulp.siracusa.platform import siracusa_include_list, siracusa_mapping
 
 if __name__ == '__main__':
 
@@ -130,7 +131,7 @@ if __name__ == '__main__':
 
     elif args.platform == "Siracusa":
 
-        mock_engine = PULPClusterEngine("MockPulpCluster", copy.copy(pulp_mapping), pulp_include_list)
+        mock_engine = PULPClusterEngine("MockPulpCluster", copy.copy(siracusa_mapping), siracusa_include_list)
         mock_platform = PULPPlatform(engines = [mock_engine])
         mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
 

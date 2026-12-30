@@ -18,10 +18,10 @@ from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
 from deeploy.targets.mempool.deployer import MemPoolDeployer
 from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
 from deeploy.targets.pulp.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
-from deeploy.targets.pulp.neureka.platform import MemoryNeurekaPlatformWrapper, NeurekaPlatform
 from deeploy.targets.pulp.pulpopen.deployer import PULPDeployer
 from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
     pulp_optimizer
+from deeploy.targets.pulp.siracusa.platform import SiracusaPlatform, siracusa_neureka
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.targets.softhier.deployer import SoftHierDeployer
@@ -58,13 +58,13 @@ def map_platform(platform_name: str) -> tuple[DeploymentPlatform, bool]:
         platform = GenericPlatform()
 
     elif platform_name == "Siracusa" or platform_name == "PULPOpen":
-        platform = PULPPlatform()
+        platform = SiracusaPlatform()
 
     elif platform_name == "GAP9":
         platform = GAP9Platform()
 
     elif platform_name == "Siracusa_w_neureka":
-        platform = NeurekaPlatform()
+        platform = SiracusaPlatform(neureka = siracusa_neureka())
 
     elif platform_name == "Snitch":
         platform = SnitchPlatform()
@@ -92,11 +92,6 @@ def setup_memory_platform(platform: DeploymentPlatform, memory_hierarchy: Memory
                           default_target_memory_level: MemoryLevel) -> MemoryPlatform | MemoryPlatformWrapper:
     if isinstance(platform, PULPPlatform):
         return MemoryPULPPlatformWrapper(platform, memory_hierarchy, default_target_memory_level)
-    elif isinstance(platform, NeurekaPlatform):
-        weight_memory_level = memory_hierarchy.memory_levels["WeightMemory_SRAM"] \
-            if "WeightMemory_SRAM" in memory_hierarchy.memory_levels else None
-        return MemoryNeurekaPlatformWrapper(platform, memory_hierarchy, default_target_memory_level,
-                                            weight_memory_level)
     if isinstance(platform, GAP9Platform):
         return MemoryGAP9PlatformWrapper(platform, memory_hierarchy, default_target_memory_level)
     else:

@@ -4,7 +4,7 @@
 
 from deeploy import NodeTemplate
 
-neureka_generic_global_init_template = NodeTemplate("""
+siracusa_generic_global_init_template = NodeTemplate("""
 % if _memoryLevel == "L1":
 static PI_L1 ${type.referenced_type.type_name} ${name}[${size}] = {${values}};\n
 % elif _memoryLevel == "L2" or _memoryLevel is None:

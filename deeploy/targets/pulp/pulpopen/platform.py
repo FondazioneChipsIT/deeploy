@@ -4,21 +4,15 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, NetworkContext, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NetworkContext, TopologyOptimizer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
 from deeploy.stdlib.passes import DequantPatternPass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
     MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveOnlySingletonReduceMeanPass, \
     RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
-from deeploy.targets.pulp.cluster.bindings import cluster_mapping
-from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import PULPAddRequantMergePass, \
     PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
 from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
     PULPVariableBuffer
-from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
-from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
-
-pulp_mapping = cluster_mapping(MchanDma(), l3_dma_hack)
 
 pulp_optimizer = TopologyOptimizer([
     QuantPatternPass(),
@@ -42,40 +36,32 @@ pulp_optimizer = TopologyOptimizer([
 ],
                                    name = "PULPOptimizer")
 
-# SCHEREMO: stdint is included before pulp_nn_kernels.h because it is supposed to be included in there, but isn't...
-pulp_include_list = [
-    "pmsis.h", "stdint.h", "pulp_nn_kernels.h", "DeeployPULPMath.h", "mchan_siracusa.h", "dory_mem.h", "bsp/ram.h",
-    "perf_utils.h"
-]
-
 
 class PULPPlatform(DeploymentPlatform):
+    """Base of the platforms on the PULP SDK, with its buffers."""
 
     def __init__(self,
-                 engines = None,
+                 engines: list[DeploymentEngine],
                  variable_buffer = PULPVariableBuffer,
                  constant_buffer = PULPConstantBuffer,
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
-        if engines is None:
-            engines = [PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
 
 class MemoryPULPPlatform(MemoryPlatform):
+    """Base of the platforms on the PULP SDK, with a memory hierarchy."""
 
     untiled_ops = ["add"]
 
     def __init__(self,
                  memory_hierarchy: MemoryHierarchy,
                  default_target_memory_level: MemoryLevel,
-                 engines = None,
+                 engines: list[DeploymentEngine],
                  variable_buffer = PULPVariableBuffer,
                  constant_buffer = PULPConstantBuffer,
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
-        if engines is None:
-            engines = [PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
         super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
                          struct_buffer, transient_buffer)
 
