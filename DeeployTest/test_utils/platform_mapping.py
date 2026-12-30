@@ -17,7 +17,6 @@ from deeploy.targets.generic.deployer import GenericDeployer
 from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
 from deeploy.targets.mempool.deployer import MemPoolDeployer
 from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
-from deeploy.targets.pulp.gap9.deployer import GAP9Deployer
 from deeploy.targets.pulp.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
 from deeploy.targets.pulp.neureka.deployer import NeurekaDeployer
 from deeploy.targets.pulp.neureka.platform import MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper, \
@@ -232,24 +231,8 @@ def map_deployer(platform: DeploymentPlatform,
                                    default_channels_first = default_channels_first,
                                    deeploy_state_dir = deeploy_state_dir)
 
-    elif isinstance(platform, (GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper)):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = pulp_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = GAP9Deployer(graph,
-                                platform,
-                                input_types,
-                                lowering_optimizer,
-                                scheduler,
-                                name = name,
-                                default_channels_first = default_channels_first,
-                                deeploy_state_dir = deeploy_state_dir)
-
-    elif isinstance(platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper)):
+    elif isinstance(platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper, GAP9Platform,
+                               MemoryGAP9Platform, MemoryGAP9PlatformWrapper)):
 
         if lowering_optimizer is None:
             lowering_optimizer = pulp_optimizer

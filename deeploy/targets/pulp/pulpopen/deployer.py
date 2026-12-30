@@ -60,8 +60,6 @@ class PULPDeployer(SignPropDeployer):
             RemoveGlobalOutputReshapePass(),
         ]
 
-        self.ext_name_count = 0
-
     def annotate_n_cores(self) -> None:
         for layer in self.layer_binding.values():
             node = layer.node
@@ -74,20 +72,6 @@ class PULPDeployer(SignPropDeployer):
         # LMACAN: THIS IS A STOP GAP SOLUTION. DONT REUSE. I MEAN IT. I WILL FIND YOU.
         self.annotate_n_cores()
         return super().bind()
-
-    def _l3_const_buffer(self) -> list[VariableBuffer]:
-        return [
-            buf for buf in self.ctxt.global_objects.values() if all([
-                isinstance(buf, VariableBuffer) and buf._deploy,
-                hasattr(buf, "_users") and len(buf._users) > 0,
-                hasattr(buf, "_memoryLevel") and buf._memoryLevel == "L3",
-            ])
-        ]
-
-    def _new_ext_name(self) -> str:
-        name = str(self.ext_name_count)
-        self.ext_name_count += 1
-        return name
 
     def generate_buffer_allocation_code(self) -> str:
         ret_str = super().generate_buffer_allocation_code()
