@@ -12,9 +12,9 @@ from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDe
 from deeploy.data_types import Pointer
 from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, TransposeConstOptPass, \
     TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
+from deeploy.targets.pulp.cluster.engine import PULPEngine
 from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import RQAddTransposeSquashPass
-from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 
 _l3_alloc_template = NodeTemplate("""
 ${locPtr} = cl_ram_malloc(${size});
@@ -60,17 +60,11 @@ class PULPDeployer(SignPropDeployer):
             RemoveGlobalOutputReshapePass(),
         ]
 
-    def annotate_n_cores(self) -> None:
-        for layer in self.layer_binding.values():
-            node = layer.node
-            engine = self._select_engine(node)
-            op_repr = layer.mapper.parser.op_repr
-            if isinstance(engine, PULPClusterEngine):
-                op_repr["n_cores"] = engine.n_cores
-
     def bind(self) -> bool:
-        # LMACAN: THIS IS A STOP GAP SOLUTION. DONT REUSE. I MEAN IT. I WILL FIND YOU.
-        self.annotate_n_cores()
+        for layer in self.layer_binding.values():
+            engine = self._select_engine(layer.node)
+            if isinstance(engine, PULPEngine):
+                engine.annotate(layer.mapper.parser.op_repr)
         return super().bind()
 
     def generate_buffer_allocation_code(self) -> str:

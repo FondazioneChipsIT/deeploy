@@ -10,10 +10,10 @@ from deeploy import ConstantBuffer, DeploymentPlatform, NetworkContext, NodeTemp
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
 from deeploy.stdlib.templates import allocate_template as basic_allocate_template
 from deeploy.targets.pulp.cluster.bindings import cluster_mapping
+from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
 from deeploy.targets.pulp.gap9.dma.l3_dma import gap9_l3_dma_hack
 from deeploy.targets.pulp.gap9.dma.mchan_dma import GAP9MchanDma
 from deeploy.targets.pulp.gap9.templates import allocate_template, free_template
-from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 
 gap9_mapping = cluster_mapping(GAP9MchanDma(), gap9_l3_dma_hack)
 
@@ -90,17 +90,6 @@ class GAP9StructBuffer(StructBuffer):
 _include_list = ["pmsis.h", "DeeployGAP9Math.h", "pulp_nn_kernels.h", "DeeployMchan.h"]
 
 
-class GAP9ClusterEngine(PULPClusterEngine):
-
-    def __init__(self,
-                 name: str,
-                 mapping = gap9_mapping,
-                 init_code = "",
-                 include_list = _include_list,
-                 n_cores: int = 8) -> None:
-        super().__init__(name, mapping, init_code, include_list, n_cores)
-
-
 class GAP9Platform(DeploymentPlatform):
 
     def __init__(self,
@@ -110,7 +99,7 @@ class GAP9Platform(DeploymentPlatform):
                  struct_buffer = GAP9StructBuffer,
                  transient_buffer = GAP9TransientBuffer) -> None:
         if engines is None:
-            engines = [GAP9ClusterEngine("GAP9Cluster")]
+            engines = [PULPClusterEngine("GAP9Cluster", gap9_mapping, _include_list)]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
 
@@ -127,7 +116,7 @@ class MemoryGAP9Platform(MemoryPlatform):
                  struct_buffer = GAP9StructBuffer,
                  transient_buffer = GAP9TransientBuffer) -> None:
         if engines is None:
-            engines = [GAP9ClusterEngine("GAP9Cluster")]
+            engines = [PULPClusterEngine("GAP9Cluster", gap9_mapping, _include_list)]
         super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
                          struct_buffer, transient_buffer)
 

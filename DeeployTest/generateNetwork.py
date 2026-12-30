@@ -19,7 +19,8 @@ from deeploy.data_types import integer_data_types, pointer_class
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.stdlib.passes import EmulateCMSISRequantPass
 from deeploy.targets.cortexm.platform import CMSISPlatform
-from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine, PULPPlatform
+from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
+from deeploy.targets.pulp.pulpopen.platform import PULPPlatform
 
 
 def generate_network(args):

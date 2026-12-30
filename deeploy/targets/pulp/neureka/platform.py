@@ -7,10 +7,11 @@ import onnx_graphsurgeon as gs
 from deeploy import ConstantBuffer, NetworkContext, NodeTemplate, TopologyOptimizer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
+from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
 from deeploy.targets.pulp.neureka.engine import NeurekaEngine
 from deeploy.targets.pulp.neureka.templates.allocate_template import neureka_generic_global_init_template
-from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPClusterEngine, \
-    PULPPlatform, pulp_optimizer
+from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
+    pulp_include_list, pulp_mapping, pulp_optimizer
 from deeploy.targets.pulp.soc.buffers import PULPStructBuffer, PULPTransientBuffer, PULPVariableBuffer
 
 neureka_optimizer = TopologyOptimizer([
@@ -40,7 +41,7 @@ class NeurekaPlatform(PULPPlatform):
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
         if engines is None:
-            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster")]
+            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
 
@@ -56,7 +57,7 @@ class MemoryNeurekaPlatform(MemoryPULPPlatform):
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
         if engines is None:
-            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster")]
+            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
         super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
                          struct_buffer, transient_buffer)
         self.weight_memory_level = weight_memory_level
