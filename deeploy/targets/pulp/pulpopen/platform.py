@@ -6,167 +6,22 @@ import onnx_graphsurgeon as gs
 
 from deeploy import DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, TopologyOptimizer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
-from deeploy.stdlib.bindings import basic_gemm_bindings, basic_rq_integer_div_binding
-from deeploy.stdlib.layers import AddLayer, BatchNormalizationLayer, ConcatLayer, ConvLayer, ConvTransposeLayer, \
-    GatherLayer, GELUGradLayer, GELULayer, GEMMLayer, LayerNormGradLayer, LayerNormLayer, MatMulLayer, MaxPoolLayer, \
-    MulLayer, PadLayer, QuantLayer, ReduceLogSumExpLayer, ReduceMeanLayer, ReduceSumLayer, ReluLayer, \
-    RequantShiftLayer, ReshapeLayer, RQIntegerDivLayer, RQSiGELULayer, RQSiHardswishLayer, SGDLayer, SliceLayer, \
-    SoftmaxCrossEntropyLossGradLayer, SoftmaxCrossEntropyLossLayer, SoftmaxGradLayer, SoftmaxLayer, TransposeLayer, \
-    iHardswishLayer, iRMSNormLayer
-from deeploy.stdlib.parsers import AddParser, BatchNormParser, ConcatParser, DequantParser, FlattenParser, \
-    GatherParser, GELUGradParser, GELUParser, GEMMParser, LayerNormGradParser, LayerNormParser, MatMulParser, \
-    MaxPool1DParser, MaxPool2DParser, MulParser, Pad1DParser, Pad2DParser, QuantParser, ReduceLogSumExpParser, \
-    ReduceSumParser, ReluParser, RequantShiftParser, ReshapeParser, RQAddParser, RQIntegerDivParser, RQSiGELUParser, \
-    RQSiHardswishParser, SGDParser, SliceParser, SoftmaxCrossEntropyLossGradParser, SoftmaxCrossEntropyLossParser, \
-    SoftmaxGradParser, SoftmaxParser, TransposeParser, UniformRequantShiftParser, UnsqueezeParser, iHardswishParser, \
-    iRMSNormParser, iSoftmaxParser
+from deeploy.stdlib.parsers import SliceParser
 from deeploy.stdlib.passes import DequantPatternPass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
     MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveOnlySingletonReduceMeanPass, \
     RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
-from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
-from deeploy.targets.pulp.cluster.parsers import PULPConv1DParser, PULPConv2DParser, PULPConvTranspose2DParser, \
-    PULPDWConv1DParser, PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, \
-    PULPMatrixVecParser, PULPPWConv2DParser, PULPReduceMeanParser, PULPStemConv2DParser, PULPTallGEMMParser
+from deeploy.targets.pulp.cluster.bindings import cluster_mapping
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import PULPAddRequantMergePass, \
     PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
-from deeploy.targets.pulp.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, \
-    pulp_dma_slice_bindings, pulp_dw_conv1d_binding
-from deeploy.targets.pulp.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_batch_norm_tiling_ready_bindings, \
-    pulp_concat_tiling_ready_bindings, pulp_conv2d_tiling_ready_bindings, pulp_conv_transpose2d_tiling_ready_bindings, \
-    pulp_dw_conv2d_tiling_ready_bindings, pulp_flatten_tiling_ready_bindings, pulp_fp_gelu_grad_tiling_ready_bindings, \
-    pulp_fp_gelu_tiling_ready_bindings, pulp_fp_gemm_tiling_ready_bindings, pulp_gather_tiling_ready_bindings, \
-    pulp_i_hardswish_tiling_ready_bindings, pulp_i_rms_norm_tiling_ready_bindings, \
-    pulp_i_rqs_gelu_tiling_ready_bindings, pulp_layernorm_grad_tiling_ready_bindings, \
-    pulp_layernorm_tiling_ready_bindings, pulp_mat_mul_tiling_ready_bindings, pulp_max_pool1d_tiling_ready_bindings, \
-    pulp_max_pool2d_tiling_ready_bindings, pulp_mul_tiling_ready_bindings, pulp_pad1d_tiling_ready_bindings, \
-    pulp_pad2d_tiling_ready_bindings, pulp_reduce_log_sum_exp_tiling_ready_bindings, \
-    pulp_reduce_mean_tiling_ready_bindings, pulp_reduce_sum_tiling_ready_bindings, pulp_relu_tiling_ready_bindings, \
-    pulp_rq_add_tiling_ready_bindings, pulp_rqs_conv1d_tiling_ready_bindings, pulp_rqs_conv2d_tiling_ready_bindings, \
-    pulp_rqs_dw_conv2d_tiling_ready_bindings, pulp_rqs_gemm_tiling_ready_bindings, \
-    pulp_rqs_i_hardswish_tiling_ready_bindings, pulp_rqs_matrix_vec_tiling_ready_bindings, \
-    pulp_rqs_pw_conv2d_tiling_ready_bindings, pulp_rqs_stem_conv2d_tiling_ready_bindings, \
-    pulp_rqs_tall_gemm_tiling_ready_bindings, pulp_rqs_tiling_ready_bindings, pulp_sgd_tiling_ready_bindings, \
-    pulp_slice_tiling_ready_bindings, pulp_softmax_cross_entropy_grad_tiling_ready_bindings, \
-    pulp_softmax_cross_entropy_tiling_ready_bindings, pulp_softmax_grad_tiling_ready_bindings, \
-    pulp_softmax_tiling_ready_bindings, pulp_transpose_tiling_ready_bindings, pulp_uniform_rqs_tiling_ready_bindings
+from deeploy.targets.pulp.pulpopen.bindings import pulp_dma_slice_bindings
 from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
     PULPVariableBuffer
-
-rq_add_mapper = NodeMapper(RQAddParser(), pulp_rq_add_tiling_ready_bindings)
-add_mapper = NodeMapper(AddParser(), pulp_add_tiling_ready_bindings)
-flatten_mapper = NodeMapper(FlattenParser(), pulp_flatten_tiling_ready_bindings)
-gelu_mapper = NodeMapper(GELUParser(), pulp_fp_gelu_tiling_ready_bindings)
-gelu_grad_mapper = NodeMapper(GELUGradParser(), pulp_fp_gelu_grad_tiling_ready_bindings)
-gather_mapper = NodeMapper(GatherParser(), pulp_gather_tiling_ready_bindings)
-mul_mapper = NodeMapper(MulParser(), pulp_mul_tiling_ready_bindings)
-pad1d_mapper = NodeMapper(Pad1DParser(), pulp_pad1d_tiling_ready_bindings)
-pad2d_mapper = NodeMapper(Pad2DParser(), pulp_pad2d_tiling_ready_bindings)
-reshape_mapper = NodeMapper(ReshapeParser(), pulp_flatten_tiling_ready_bindings)
-transpose_mapper = NodeMapper(TransposeParser(), pulp_transpose_tiling_ready_bindings)
-unsqueeze_mapper = NodeMapper(UnsqueezeParser(), pulp_flatten_tiling_ready_bindings)
-
-requant_shift_mapper = NodeMapper(RequantShiftParser(), pulp_rqs_tiling_ready_bindings)
-uniform_requant_shift_mapper = NodeMapper(UniformRequantShiftParser(), pulp_uniform_rqs_tiling_ready_bindings)
-
-reduce_mean_mapper = NodeMapper(PULPReduceMeanParser(), pulp_reduce_mean_tiling_ready_bindings)
-reduce_log_sum_exp_mapper = NodeMapper(ReduceLogSumExpParser(), pulp_reduce_log_sum_exp_tiling_ready_bindings)
-reduce_sum_mapper = NodeMapper(ReduceSumParser(), pulp_reduce_sum_tiling_ready_bindings)
-mat_mul_mapper = NodeMapper(MatMulParser(), pulp_mat_mul_tiling_ready_bindings)
-rq_integer_div_mapper = NodeMapper(RQIntegerDivParser(), [basic_rq_integer_div_binding])
-rq_gelu_int8_mapper = NodeMapper(RQSiGELUParser(), pulp_i_rqs_gelu_tiling_ready_bindings)
-
-conv1d_mapper = NodeMapper(PULPConv1DParser(), pulp_rqs_conv1d_tiling_ready_bindings)
-dw_conv1d_mapper = NodeMapper(PULPDWConv1DParser(), [pulp_dw_conv1d_binding])
-fp_conv2d_mapper = NodeMapper(PULPFPConv2DParser(), pulp_conv2d_tiling_ready_bindings)
-conv2d_mapper = NodeMapper(PULPConv2DParser(), pulp_rqs_conv2d_tiling_ready_bindings)
-pw_conv2d_mapper = NodeMapper(PULPPWConv2DParser(), pulp_rqs_pw_conv2d_tiling_ready_bindings)
-stem_conv2d_mapper = NodeMapper(PULPStemConv2DParser(), pulp_rqs_stem_conv2d_tiling_ready_bindings)
-fp_dw_conv2d_mapper = NodeMapper(PULPFPDWConv2DParser(), pulp_dw_conv2d_tiling_ready_bindings)
-dw_conv2d_mapper = NodeMapper(PULPDWConv2DParser(), pulp_rqs_dw_conv2d_tiling_ready_bindings)
-conv_transpose2d_mapper = NodeMapper(PULPConvTranspose2DParser(), pulp_conv_transpose2d_tiling_ready_bindings)
-gemm_mapper = NodeMapper(PULPGEMMParser(), pulp_rqs_gemm_tiling_ready_bindings)
-float_gemm_mapper = NodeMapper(GEMMParser(), pulp_fp_gemm_tiling_ready_bindings)
-matrix_vec_mapper = NodeMapper(PULPMatrixVecParser(), pulp_rqs_matrix_vec_tiling_ready_bindings)
-tall_gemm_mapper = NodeMapper(PULPTallGEMMParser(), pulp_rqs_tall_gemm_tiling_ready_bindings)
-max_pool1d_mapper = NodeMapper(MaxPool1DParser(), pulp_max_pool1d_tiling_ready_bindings)
-max_pool2d_mapper = NodeMapper(MaxPool2DParser(), pulp_max_pool2d_tiling_ready_bindings)
-layer_norm_mapper = NodeMapper(LayerNormParser(), pulp_layernorm_tiling_ready_bindings)
-layer_norm_grad_mapper = NodeMapper(LayerNormGradParser(), pulp_layernorm_grad_tiling_ready_bindings)
-relu_mapper = NodeMapper(ReluParser(), pulp_relu_tiling_ready_bindings)
-softmax_mapper = NodeMapper(SoftmaxParser(), pulp_softmax_tiling_ready_bindings)
-softmax_grad_mapper = NodeMapper(SoftmaxGradParser(), pulp_softmax_grad_tiling_ready_bindings)
-softmax_int8_mapper = NodeMapper(iSoftmaxParser(), pulp_softmax_tiling_ready_bindings)
-
-concat_mapper = NodeMapper(ConcatParser(), pulp_concat_tiling_ready_bindings)
+from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
+from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
 
 dma_slice_mapper = NodeMapper(SliceParser(), pulp_dma_slice_bindings)
 
-slice_mapper = NodeMapper(SliceParser(), pulp_slice_tiling_ready_bindings)
-
-i_rms_norm_mapper = NodeMapper(iRMSNormParser(), pulp_i_rms_norm_tiling_ready_bindings)
-
-i_hardswish_mapper = NodeMapper(iHardswishParser(), pulp_i_hardswish_tiling_ready_bindings)
-rqs_i_hardswish_mapper = NodeMapper(RQSiHardswishParser(), pulp_rqs_i_hardswish_tiling_ready_bindings)
-softmax_cross_entropy_loss_mapper = NodeMapper(SoftmaxCrossEntropyLossParser(),
-                                               pulp_softmax_cross_entropy_tiling_ready_bindings)
-softmax_cross_entropy_loss_grad_mapper = NodeMapper(SoftmaxCrossEntropyLossGradParser(),
-                                                    pulp_softmax_cross_entropy_grad_tiling_ready_bindings)
-sgd_mapper = NodeMapper(SGDParser(), pulp_sgd_tiling_ready_bindings)
-quant_mapper = NodeMapper(QuantParser(), basic_quant_bindings)
-dequant_mapper = NodeMapper(DequantParser(), basic_dequant_bindings)
-gemm_dequant_mapper = NodeMapper(PULPGEMMParser(), basic_gemm_bindings)
-# the stem and pointwise gates are narrower, so both are tried before the dense one
-rqs_conv_mappers = [
-    stem_conv2d_mapper, pw_conv2d_mapper, conv2d_mapper, dw_conv2d_mapper, conv1d_mapper, dw_conv1d_mapper
-]
-
-batch_normalization_mapper = NodeMapper(BatchNormParser(), pulp_batch_norm_tiling_ready_bindings)
-
-pulp_mapping = {
-    'Conv': ConvLayer([fp_conv2d_mapper, fp_dw_conv2d_mapper]),
-    'ConvTranspose': ConvTransposeLayer([conv_transpose2d_mapper]),
-    'RequantizedConv': PULPRQSConvLayer(rqs_conv_mappers),
-    'RequantizedGemm': PULPRQSGEMMLayer([matrix_vec_mapper, tall_gemm_mapper, gemm_mapper]),
-    'Gemm': GEMMLayer([float_gemm_mapper, gemm_dequant_mapper]),
-    'Gelu': GELULayer([gelu_mapper]),
-    'GeluGrad': GELUGradLayer([gelu_grad_mapper]),
-    'LayerNormalization': LayerNormLayer([layer_norm_mapper]),
-    'LayerNormalizationGrad': LayerNormGradLayer([layer_norm_grad_mapper]),
-    'MaxPool': MaxPoolLayer([max_pool1d_mapper, max_pool2d_mapper]),
-    'RequantizediGELU': RQSiGELULayer([rq_gelu_int8_mapper]),
-    'RQIntegerDiv': RQIntegerDivLayer([rq_integer_div_mapper]),
-    'MatMul': MatMulLayer([mat_mul_mapper]),
-    'IntegerMean': ReduceMeanLayer([reduce_mean_mapper]),
-    'iSoftmax': SoftmaxLayer([softmax_int8_mapper]),
-    'Softmax': SoftmaxLayer([softmax_mapper]),
-    'ReduceMean': ReduceMeanLayer([reduce_mean_mapper]),
-    'ReduceLogSumExp': ReduceLogSumExpLayer([reduce_log_sum_exp_mapper]),
-    'ReduceSum': ReduceSumLayer([reduce_sum_mapper]),
-    'RequantShift': RequantShiftLayer([uniform_requant_shift_mapper, requant_shift_mapper]),
-    'Add': AddLayer([add_mapper]),
-    'Flatten': ReshapeLayer([flatten_mapper]),
-    'Gather': GatherLayer([gather_mapper]),
-    'Mul': MulLayer([mul_mapper]),
-    'Pad': PadLayer([pad1d_mapper, pad2d_mapper]),
-    'Relu': ReluLayer([relu_mapper]),
-    'Reshape': ReshapeLayer([reshape_mapper]),
-    'Squeeze': ReshapeLayer([unsqueeze_mapper]),
-    'Transpose': TransposeLayer([transpose_mapper]),
-    'Unsqueeze': ReshapeLayer([unsqueeze_mapper]),
-    'Slice': SliceLayer([slice_mapper, dma_slice_mapper]),
-    'RequantizedAdd': AddLayer([rq_add_mapper]),
-    'Concat': ConcatLayer([concat_mapper]),
-    'iRMSNorm': iRMSNormLayer([i_rms_norm_mapper]),
-    'iHardswish': iHardswishLayer([i_hardswish_mapper]),
-    'RequantizediHardswish': RQSiHardswishLayer([rqs_i_hardswish_mapper]),
-    'Quant': QuantLayer([quant_mapper]),
-    'Dequant': QuantLayer([dequant_mapper]),
-    'BatchNormalization': BatchNormalizationLayer([batch_normalization_mapper]),
-    'SoftmaxGrad': SoftmaxGradLayer([softmax_grad_mapper]),
-    'SoftmaxCrossEntropyLoss': SoftmaxCrossEntropyLossLayer([softmax_cross_entropy_loss_mapper]),
-    'SoftmaxCrossEntropyLossGrad': SoftmaxCrossEntropyLossGradLayer([softmax_cross_entropy_loss_grad_mapper]),
-    'SGD': SGDLayer([sgd_mapper])
-}
+pulp_mapping = cluster_mapping(MchanDma(), l3_dma_hack, soc_mappers = {'Slice': [dma_slice_mapper]})
 
 pulp_optimizer = TopologyOptimizer([
     QuantPatternPass(),

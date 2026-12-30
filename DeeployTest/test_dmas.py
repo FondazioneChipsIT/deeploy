@@ -25,11 +25,11 @@ from test_utils.type_mapping import base_type_from_name, dtype_from_deeploy_type
 from deeploy import NO_VERBOSITY, CodeTransformation, NodeBinding, NodeMapper
 from deeploy.codegen import ArgumentStructGeneration, MemoryManagementGeneration
 from deeploy.data_types import pointer_class
-from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
-from deeploy.targets.pulp.pulpopen.bindings import l3_memory_aware_function_call_closure
-from deeploy.targets.pulp.pulpopen.bindings import \
+from deeploy.targets.pulp.cluster.bindings import l3_memory_aware_function_call_closure
+from deeploy.targets.pulp.cluster.bindings import \
     memory_aware_function_call_closure as pulp_memory_aware_function_call_closure
-from deeploy.targets.pulp.pulpopen.bindings import tiling_call_closure as pulp_tiling_call_closure
+from deeploy.targets.pulp.cluster.bindings import tiling_call_closure as pulp_tiling_call_closure
+from deeploy.targets.pulp.cluster.code_transformation_passes.pulp_cluster_tiling import PULPClusterTiling
 from deeploy.targets.pulp.soc.dma.l3_dma import L3Dma, l3_dma_hack
 from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
 from deeploy.targets.snitch.bindings import memory_aware_function_call_closure, tiling_call_closure
