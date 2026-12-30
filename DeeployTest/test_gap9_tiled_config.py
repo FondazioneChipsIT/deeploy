@@ -34,6 +34,10 @@ L2_SINGLEBUFFER_KERNELS = {
     "Kernels/FP32/Mul/Regular": [2000],
     "Kernels/Integer/GEMM/Batch_RQ": [20000],
     "Kernels/Integer/MatMul/Batch": [20000],
+    "Kernels/Integer/Pad/PaddingTail_2D": [1470, 500],
+    "Kernels/FP32/ConvTranspose/Regular_2D_NoAttrs": [8000],
+    "Kernels/FP32/Pad2D/PaddingTail": [5900, 2000],
+    "Kernels/FP32/ReduceMean/KeepDims/Axes1_3": [5000, 50000],
 }
 
 L2_DOUBLEBUFFER_KERNELS = {
@@ -58,6 +62,10 @@ L2_DOUBLEBUFFER_KERNELS = {
     "Kernels/FP32/Softmax/Regular": [8000],
     "Kernels/FP32/Transpose": [2000],
     "Kernels/FP32/Mul/Regular": [2000],
+    "Kernels/Integer/Pad/PaddingTail_2D": [2950, 1000],
+    "Kernels/FP32/ConvTranspose/Regular_2D_NoAttrs": [12000],
+    "Kernels/FP32/Pad2D/PaddingTail": [11800, 4000],
+    "Kernels/FP32/ReduceMean/KeepDims/Axes1_3": [10000, 50000],
 }
 
 L2_SINGLEBUFFER_MODELS = {
@@ -67,6 +75,7 @@ L2_SINGLEBUFFER_MODELS = {
     "Models/MLPerf/ImageClassification": [64000],
     "Models/MLPerf/AnomalyDetection": [64000],
     "Models/MLPerf/VisualWakeWords": [64000],
+    "Models/GMM": [256, 128],
 }
 
 L2_DOUBLEBUFFER_MODELS = {
@@ -76,15 +85,23 @@ L2_DOUBLEBUFFER_MODELS = {
     "Models/MLPerf/ImageClassification": [64000],
     "Models/MLPerf/AnomalyDetection": [64000],
     "Models/MLPerf/VisualWakeWords": [64000],
+    "Models/GMM": [384, 192],
 }
 
 L3_SINGLEBUFFER_MODELS = {
     "Models/miniMobileNet": [60000, 12000, 6000],
     "Models/miniMobileNetv2": [60000, 16000, 12000, 8000],
     "Models/CCT/FP32/CCT_2_32_32_128": [128000],
+    "Models/CCT_Train/CCT2_FT2": [128000],
+    "Models/Autoencoder2D/GMM": [64000],
+    "Kernels/FP32/Slice/StartStep2": [32000],
+    "Kernels/FP32/Pad2D/L3": [32000],
 }
 
 L3_DOUBLEBUFFER_MODELS = {
     "Models/miniMobileNet": [60000, 24000, 12000, 6000],
     "Models/miniMobileNetv2": [60000, 32000, 24000, 16000],
+    "Models/CCT_Train/CCT2_FT2": [128000],
+    "Kernels/FP32/Slice/StartStep2": [64000],
+    "Kernels/FP32/Pad2D/L3": [64000],
 }

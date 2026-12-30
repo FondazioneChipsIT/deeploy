@@ -15,7 +15,8 @@ KERNEL_TESTS = [
     "Kernels/FP32/Conv/DW_2D_ZeroValuedBias", "Kernels/FP32/LayerNorm", "Kernels/FP32/ReLU",
     "Kernels/FP32/MaxPool/Regular_2D", "Kernels/FP32/MatMul", "Kernels/FP32/Softmax/Regular", "Kernels/FP32/Transpose",
     "Kernels/FP32/Mul/Regular", "Kernels/Mixed/Dequant", "Kernels/Mixed/Quant", "Kernels/FP32/ReduceSum",
-    "Kernels/FP32/Reshape/SkipConnection"
+    "Kernels/FP32/Reshape/SkipConnection", "Kernels/FP32/BatchNorm/ChannelsFirst",
+    "Kernels/FP32/ConvTranspose/Regular_2D_NoAttrs", "Kernels/FP32/ReduceMean/KeepDims/Axes1_3"
 ]
 
 MODEL_TESTS = [
@@ -24,4 +25,5 @@ MODEL_TESTS = [
     "Models/MLPerf/KeywordSpotting",
     "Models/MLPerf/ImageClassification",
     "Models/MLPerf/AnomalyDetection",
+    "Models/GMM",
 ]
