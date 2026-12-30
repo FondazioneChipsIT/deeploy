@@ -8,21 +8,6 @@ from deeploy import OperatorRepresentation, SignPropTypeChecker, VariableBuffer
 from deeploy.data_types import Pointer
 
 
-class PULPDMASliceChecker(SignPropTypeChecker):
-
-    def __init__(self, input_types: Sequence[type[Pointer]], output_types: Sequence[type[Pointer]]):
-        super().__init__(input_types, output_types)
-
-    def _infer_num_levels(self, inputs: list[VariableBuffer], op_repr: OperatorRepresentation) -> list[int]:
-        return [inputs[0].n_levels]
-
-    def _infer_signedness(self, inputs: list[VariableBuffer], op_repr: OperatorRepresentation) -> list[bool]:
-        if inputs[0]._signed:
-            return [True]
-        else:
-            return [False]
-
-
 class PULPRQAddChecker(SignPropTypeChecker):
 
     def __init__(self, input_types: Sequence[type[Pointer]], output_types: Sequence[type[Pointer]]):

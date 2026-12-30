@@ -181,9 +181,7 @@ def cluster_transformers(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> tuple[Code
     return fork_transformer, cluster_transformer
 
 
-def cluster_mapping(l2_l1_dma: AsyncDma,
-                    l3_l2_dma: AsyncDma,
-                    soc_mappers: dict[str, list[NodeMapper]] | None = None) -> dict[str, ONNXLayer]:
+def cluster_mapping(l2_l1_dma: AsyncDma, l3_l2_dma: AsyncDma) -> dict[str, ONNXLayer]:
     """Build the operator mapping of the PULP cluster.
 
     Parameters
@@ -192,9 +190,6 @@ def cluster_mapping(l2_l1_dma: AsyncDma,
         The DMA that moves tiles between L2 and L1.
     l3_l2_dma : AsyncDma
         The DMA that moves tiles between L3 and L2.
-    soc_mappers : dict[str, list[NodeMapper]], optional
-        Mappers of the SoC, by ONNX operator. They are tried after the
-        cluster's mappers of the same operator.
 
     Returns
     -------
@@ -814,7 +809,7 @@ def cluster_mapping(l2_l1_dma: AsyncDma,
 
     batch_normalization_mapper = NodeMapper(BatchNormParser(), batch_norm_tiling_ready_bindings)
 
-    mapping = {
+    return {
         'Conv': ConvLayer([fp_conv2d_mapper, fp_dw_conv2d_mapper]),
         'ConvTranspose': ConvTransposeLayer([conv_transpose2d_mapper]),
         'RequantizedConv': PULPRQSConvLayer(rqs_conv_mappers),
@@ -859,8 +854,3 @@ def cluster_mapping(l2_l1_dma: AsyncDma,
         'SoftmaxCrossEntropyLossGrad': SoftmaxCrossEntropyLossGradLayer([softmax_cross_entropy_loss_grad_mapper]),
         'SGD': SGDLayer([sgd_mapper])
     }
-
-    for op, mappers in (soc_mappers or {}).items():
-        mapping[op].maps.extend(mappers)
-
-    return mapping

@@ -5,21 +5,17 @@
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, StructBuffer, \
-    TransientBuffer, VariableBuffer
+from deeploy import ConstantBuffer, DeploymentPlatform, NetworkContext, NodeTemplate, StructBuffer, TransientBuffer, \
+    VariableBuffer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
-from deeploy.stdlib.parsers import SliceParser
 from deeploy.stdlib.templates import allocate_template as basic_allocate_template
 from deeploy.targets.pulp.cluster.bindings import cluster_mapping
 from deeploy.targets.pulp.gap9.dma.l3_dma import gap9_l3_dma_hack
 from deeploy.targets.pulp.gap9.dma.mchan_dma import GAP9MchanDma
 from deeploy.targets.pulp.gap9.templates import allocate_template, free_template
-from deeploy.targets.pulp.pulpopen.bindings import pulp_dma_slice_bindings
 from deeploy.targets.pulp.pulpopen.platform import PULPClusterEngine
 
-gap9_dma_slice_mapper = NodeMapper(SliceParser(), pulp_dma_slice_bindings)
-
-gap9_mapping = cluster_mapping(GAP9MchanDma(), gap9_l3_dma_hack, soc_mappers = {'Slice': [gap9_dma_slice_mapper]})
+gap9_mapping = cluster_mapping(GAP9MchanDma(), gap9_l3_dma_hack)
 
 
 class GAP9VariableBuffer(VariableBuffer):

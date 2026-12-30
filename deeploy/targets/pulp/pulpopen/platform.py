@@ -4,24 +4,20 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NetworkContext, TopologyOptimizer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
-from deeploy.stdlib.parsers import SliceParser
 from deeploy.stdlib.passes import DequantPatternPass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
     MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveOnlySingletonReduceMeanPass, \
     RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
 from deeploy.targets.pulp.cluster.bindings import cluster_mapping
 from deeploy.targets.pulp.cluster.topology_optimization_passes.passes import PULPAddRequantMergePass, \
     PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
-from deeploy.targets.pulp.pulpopen.bindings import pulp_dma_slice_bindings
 from deeploy.targets.pulp.soc.buffers import PULPConstantBuffer, PULPStructBuffer, PULPTransientBuffer, \
     PULPVariableBuffer
 from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
 from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
 
-dma_slice_mapper = NodeMapper(SliceParser(), pulp_dma_slice_bindings)
-
-pulp_mapping = cluster_mapping(MchanDma(), l3_dma_hack, soc_mappers = {'Slice': [dma_slice_mapper]})
+pulp_mapping = cluster_mapping(MchanDma(), l3_dma_hack)
 
 pulp_optimizer = TopologyOptimizer([
     QuantPatternPass(),
