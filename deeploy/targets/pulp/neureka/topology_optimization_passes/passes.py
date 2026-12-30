@@ -13,9 +13,13 @@ import onnx_graphsurgeon as gs
 from deeploy.engines import EngineDiscolorationPass
 from deeploy.passes import Match, NonBranchingMatcher, ReplaceSequentialPatternPass, SequentialPass, contextagnostic
 from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, ReshapeMergePass, create_reshape
+from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
 
 
-def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = False) -> npt.NDArray[np.uint8]:
+def _weight_encode(weight: npt.NDArray[np.uint8],
+                   bits: int,
+                   version: NeurekaVersion,
+                   depthwise: bool = False) -> npt.NDArray[np.uint8]:
     """Unroll weight into expected memory format
 
     Expected weight shape is (cout, cin, H, W).
@@ -24,12 +28,8 @@ def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = F
       - 1x1: (cout, cin_major, Bits x H x W x cinMinor_1x1 packed into Weight Bandwidth bits),
     where cin_major is the ceil(cin / cin subtile <mode>) and cinMinor has to be padded with 0 to cin subtile <mode>.
     """
-    _neureka_weight_bandwidth = 256
-    _neureka_cin_subtile_1x1 = 32
-    _neureka_cin_subtile_3x3 = 28
-
     cout, cin, height, width = weight.shape
-    cin_subtile = (_neureka_cin_subtile_3x3 if height == 3 else _neureka_cin_subtile_1x1)
+    cin_subtile = (version.cin_subtile_3x3 if height == 3 else version.cin_subtile_1x1)
 
     # Pad cin to be divisible with CIN_SUBTILE
     if cin % cin_subtile != 0:
@@ -62,7 +62,7 @@ def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = F
         # (-1, Weight Bandwidth)
         weight = np.pad(
             weight,
-            ((0, 0), (0, _neureka_weight_bandwidth - weight.shape[-1])),
+            ((0, 0), (0, version.weight_bandwidth - weight.shape[-1])),
             "constant",
             constant_values = 0,
         )
@@ -83,11 +83,11 @@ def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = F
         # (cout, cinMajor, Flattened spatial, cinSubtileMajor, PaddedBits, cinSubtileTile)
         weight = weight.transpose(0, 1, 3, 4, 2, 5)
         # (-1, Weight Bandwidth)
-        weight = weight.reshape(cout * cin_major, _neureka_weight_bandwidth)  # cout*cinMajor, 256b
+        weight = weight.reshape(cout * cin_major, version.weight_bandwidth)  # cout*cinMajor, 256b
 
     # Prepare for packing
     # (-1, Weight Bandwidth Bytes, 8)
-    weight_bandwidth_bytes = int(np.ceil(_neureka_weight_bandwidth / 8))
+    weight_bandwidth_bytes = version.weight_bandwidth_bytes
     weight = np.stack(np.split(weight, weight_bandwidth_bytes, axis = -1), axis = -2)
 
     # Pack bits
@@ -101,7 +101,7 @@ def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = F
 
 
 def _neureka_adjust_weight_memory_layout_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool,
-                                             neureka_engine_name: str):
+                                             neureka_engine_name: str, version: NeurekaVersion):
     matched_nodes = list(match.nodes_map.values())
     node = matched_nodes[0]
 
@@ -132,9 +132,9 @@ def _neureka_adjust_weight_memory_layout_fun(graph: gs.Graph, match: Match, name
 
     bits = 8  # Support only 8 bit weights for now
     if node.attrs['group'] == 1:
-        weight_tensor.values = _weight_encode(values.astype(np.uint8), bits, depthwise = False)
+        weight_tensor.values = _weight_encode(values.astype(np.uint8), bits, version, depthwise = False)
     else:
-        weight_tensor.values = _weight_encode(values.astype(np.uint8), bits, depthwise = True)
+        weight_tensor.values = _weight_encode(values.astype(np.uint8), bits, version, depthwise = True)
     weight_tensor.name = f"{name}_{weight_tensor.name}"
 
     return graph
@@ -143,7 +143,7 @@ def _neureka_adjust_weight_memory_layout_fun(graph: gs.Graph, match: Match, name
 @contextagnostic
 class NeurekaAdjustWeightMemoryLayoutPass(ReplaceSequentialPatternPass):
 
-    def __init__(self, default_channels_first: bool, neureka_engine_name: str):
+    def __init__(self, default_channels_first: bool, neureka_engine_name: str, version: NeurekaVersion):
         graph = gs.Graph()
         _input = gs.Variable(name = 'input_1')
         output = graph.layer(inputs = [_input], outputs = ['out'], op = 'RequantizedConv|Conv', name = 'node')
@@ -154,7 +154,8 @@ class NeurekaAdjustWeightMemoryLayoutPass(ReplaceSequentialPatternPass):
             graph,
             partial(_neureka_adjust_weight_memory_layout_fun,
                     default_channels_first = default_channels_first,
-                    neureka_engine_name = neureka_engine_name), "_NEUREKA_ADJUST_WEIGHT_MEMORY_LAYOUT_PASS",
+                    neureka_engine_name = neureka_engine_name,
+                    version = version), "_NEUREKA_ADJUST_WEIGHT_MEMORY_LAYOUT_PASS",
             NonBranchingMatcher(regex_op = True))
 
 
@@ -165,23 +166,23 @@ def _spatial_factor_pairs(n: int) -> Generator[tuple[int, int], None, None]:
             yield n // b, b
 
 
-def _n_subtiles(height: int, width: int) -> int:
-    """Number of 6x6 N-EUREKA HW subtiles needed to cover a (height, width) plane."""
-    return math.ceil(height / 6) * math.ceil(width / 6)
+def _n_subtiles(height: int, width: int, subtile: int) -> int:
+    """Number of subtile x subtile N-EUREKA HW subtiles needed to cover a (height, width) plane."""
+    return math.ceil(height / subtile) * math.ceil(width / subtile)
 
 
-def _best_spatial_reshape(n: int) -> tuple[int, int]:
-    """Find the (height, width) factorization of n needing the fewest 6x6 HW subtiles.
+def _best_spatial_reshape(n: int, subtile: int) -> tuple[int, int]:
+    """Find the (height, width) factorization of n needing the fewest subtile x subtile HW subtiles.
 
     Ties are broken toward the more square-like factorization, since that also
     tends to reduce padding waste in the border subtiles.
     """
     best = (n, 1)
-    best_cost = _n_subtiles(*best)
+    best_cost = _n_subtiles(*best, subtile)
     best_balance = abs(best[0] - best[1])
 
     for candidate in _spatial_factor_pairs(n):
-        cost = _n_subtiles(*candidate)
+        cost = _n_subtiles(*candidate, subtile)
         balance = abs(candidate[0] - candidate[1])
         if cost < best_cost or (cost == best_cost and balance < best_balance):
             best, best_cost, best_balance = candidate, cost, balance
@@ -200,7 +201,7 @@ def _replace_spatial_dims(shape: list[int], new_spatial_dims: tuple[int, int], c
 
 
 def _neureka_reshape_pointwise_convolution_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool,
-                                               neureka_engine_name: str):
+                                               neureka_engine_name: str, version: NeurekaVersion):
     matched_nodes = list(match.nodes_map.values())
     node = matched_nodes[0]
 
@@ -220,7 +221,7 @@ def _neureka_reshape_pointwise_convolution_fun(graph: gs.Graph, match: Match, na
     if math.prod(input_spatial_dims) != math.prod(output_spatial_dims):
         return graph
 
-    new_spatial_dims = _best_spatial_reshape(math.prod(input_spatial_dims))
+    new_spatial_dims = _best_spatial_reshape(math.prod(input_spatial_dims), version.output_subtile)
     if tuple(input_spatial_dims) == new_spatial_dims:
         return graph
 
@@ -242,7 +243,7 @@ def _neureka_reshape_pointwise_convolution_fun(graph: gs.Graph, match: Match, na
 class NeurekaReshapePointwiseConvolutionPass(ReplaceSequentialPatternPass):
     """Reshape pointwise convolution's spatial dimensions so that they work better for N-EUREKA's hardware tiling"""
 
-    def __init__(self, default_channels_first: bool, neureka_engine_name: str):
+    def __init__(self, default_channels_first: bool, neureka_engine_name: str, version: NeurekaVersion):
         graph = gs.Graph()
         _input = gs.Variable(name = 'input_1')
         output = graph.layer(inputs = [_input], outputs = ['out'], op = 'RequantizedConv|Conv', name = 'node')
@@ -253,7 +254,8 @@ class NeurekaReshapePointwiseConvolutionPass(ReplaceSequentialPatternPass):
             graph,
             partial(_neureka_reshape_pointwise_convolution_fun,
                     default_channels_first = default_channels_first,
-                    neureka_engine_name = neureka_engine_name), "_NEUREKA_RESHAPE_POINTWISE_CONVOLUTION_PASS",
+                    neureka_engine_name = neureka_engine_name,
+                    version = version), "_NEUREKA_RESHAPE_POINTWISE_CONVOLUTION_PASS",
             NonBranchingMatcher(regex_op = True))
 
 
@@ -271,9 +273,9 @@ class ConvEngineDiscolorationPass(EngineDiscolorationPass):
 @contextagnostic
 class NeurekaOptimizationPass(SequentialPass):
 
-    def __init__(self, default_channels_first: bool, neureka_engine_name: str):
-        super().__init__(NeurekaAdjustWeightMemoryLayoutPass(default_channels_first, neureka_engine_name),
-                         NeurekaReshapePointwiseConvolutionPass(default_channels_first, neureka_engine_name),
+    def __init__(self, default_channels_first: bool, neureka_engine_name: str, version: NeurekaVersion):
+        super().__init__(NeurekaAdjustWeightMemoryLayoutPass(default_channels_first, neureka_engine_name, version),
+                         NeurekaReshapePointwiseConvolutionPass(default_channels_first, neureka_engine_name, version),
                          ReshapeMergePass(),
                          ReshapeConstOptPass(),
                          RemoveGlobalOutputReshapePass(),

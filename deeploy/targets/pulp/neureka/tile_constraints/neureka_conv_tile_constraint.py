@@ -116,7 +116,7 @@ class NeurekaConvTileConstraint(TileConstraint):
                        get_input_addr_offset(in_w_size, dim_im_in_y_stride, pad_top, pad_left))
 
             counters = cls._conv_template.get_counters(in_c_size, h_size, w_size, c_size, pad_bottom, pad_right,
-                                                       op_repr)
+                                                       op_repr["neureka_version"])
             for name, value in zip(_COUNTER_NAMES, counters):
                 rep.append(name, uint16_t, value)
 

@@ -4,66 +4,59 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import NodeMapper, TopologyOptimizationPass
-from deeploy.stdlib.layers import ConvLayer
+from deeploy import ONNXLayer, OperatorRepresentation, TopologyOptimizationPass
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.pulp.cluster.engine import PULPEngine
-from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer
-from deeploy.targets.pulp.neureka.parsers import NeurekaDenseConv2DParser, NeurekaDWConv2DParser, \
-    NeurekaPWConv2DParser, NeurekaRQSDenseConv2DParser, NeurekaRQSDWConv2DParser, NeurekaRQSPWConv2DParser
-from deeploy.targets.pulp.neureka.tiler import neureka_dense_conv2d_tiling_ready_bindings, \
-    neureka_dw_conv2d_tiling_ready_bindings, neureka_pw_conv2d_tiling_ready_bindings, \
-    neureka_rqs_dense_conv2d_tiling_ready_bindings, neureka_rqs_dw_conv2d_tiling_ready_bindings, \
-    neureka_rqs_pw_conv2d_tiling_ready_bindings
+from deeploy.targets.pulp.neureka.hardware import NeurekaSoC, NeurekaVersion
 from deeploy.targets.pulp.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
     NeurekaOptimizationPass
 
-neureka_rqnt_pw_conv2d_mapper = NodeMapper(NeurekaRQSPWConv2DParser(), neureka_rqs_pw_conv2d_tiling_ready_bindings)
-neureka_pw_conv2d_mapper = NodeMapper(NeurekaPWConv2DParser(), neureka_pw_conv2d_tiling_ready_bindings)
-
-neureka_rqnt_dw_conv2d_mapper = NodeMapper(NeurekaRQSDWConv2DParser(), neureka_rqs_dw_conv2d_tiling_ready_bindings)
-neureka_dw_conv2d_mapper = NodeMapper(NeurekaDWConv2DParser(), neureka_dw_conv2d_tiling_ready_bindings)
-
-neureka_rqnt_dense_conv2d_mapper = NodeMapper(NeurekaRQSDenseConv2DParser(),
-                                              neureka_rqs_dense_conv2d_tiling_ready_bindings)
-neureka_dense_conv2d_mapper = NodeMapper(NeurekaDenseConv2DParser(), neureka_dense_conv2d_tiling_ready_bindings)
-
-neureka_mapping = {
-    'RequantizedConv':
-        PULPRQSConvLayer(
-            [neureka_rqnt_pw_conv2d_mapper, neureka_rqnt_dw_conv2d_mapper, neureka_rqnt_dense_conv2d_mapper]),
-    'Conv':
-        ConvLayer([neureka_pw_conv2d_mapper, neureka_dw_conv2d_mapper, neureka_dense_conv2d_mapper]),
-}
-
-_include_list = [
-    "pulp_nnx_neureka.h", "pulp_nnx_util.h", "neureka_siracusa_bsp.h", "neureka.h", "neureka_task.h", "neureka_gvsoc.h"
-]
-
-_neureka_init_code = r"""
-neureka_siracusa_conf_t conf = {.max_stall = 8};
-neureka_nnx_init(neureka_siracusa_get_dev(), &conf);
-// neureka_gvsoc_log_activate(neureka_siracusa_get_dev(), NEUREKA_GVSOC_LOG_LEVEL_ALL, NEUREKA_GVSOC_LOG_FORMAT_HEXADECIMAL);
-"""
-
 
 class NeurekaEngine(PULPEngine):
+    """The Neureka accelerator, which runs convolutions."""
 
     def __init__(self,
                  name: str,
-                 mapping = neureka_mapping,
-                 init_code: str = _neureka_init_code,
-                 include_list: list[str] = _include_list,
+                 mapping: dict[str, ONNXLayer],
+                 version: NeurekaVersion,
+                 soc: NeurekaSoC,
                  enable_strides: bool = False) -> None:
-        super().__init__(name, mapping, init_code, include_list)
+        """Build the Neureka engine of a platform.
 
+        Parameters
+        ----------
+        name : str
+            Name of the engine, unique per platform.
+        mapping : dict[str, ONNXLayer]
+            Operator mapping, built for the platform's DMAs.
+        version : NeurekaVersion
+            Hardware parameters of the Neureka version.
+        soc : NeurekaSoC
+            Neureka's integration in the platform's SoC.
+        enable_strides : bool
+            Whether Neureka runs convolutions with strides other
+            than 1.
+        """
+        include_list = [
+            "pulp_nnx_neureka.h", "pulp_nnx_util.h", soc.header, "neureka.h", "neureka_task.h", "neureka_gvsoc.h"
+        ]
+        super().__init__(name, mapping, soc.init_code, include_list)
+        self.version = version
+        self.soc = soc
         self.enable_strides = enable_strides
 
     def optimizer_passes(self) -> list[TopologyOptimizationPass]:
         return [RequantizedGemmToPwPass()]
 
     def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
-        return [ConvEngineDiscolorationPass(), NeurekaOptimizationPass(default_channels_first, self.name)]
+        return [
+            ConvEngineDiscolorationPass(),
+            NeurekaOptimizationPass(default_channels_first, self.name, self.version),
+        ]
+
+    def annotate(self, op_repr: OperatorRepresentation) -> None:
+        op_repr["neureka_version"] = self.version
+        op_repr["neureka_device"] = self.soc.device
 
     @staticmethod
     def _is_supported_conv_node(node: gs.Node) -> bool:

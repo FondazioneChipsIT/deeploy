@@ -4,16 +4,12 @@
 
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import uint32_t
+from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
 from deeploy.targets.pulp.neureka.templates.conv_template import Neureka2DPWConvTemplate
 from deeploy.targets.pulp.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
     NeurekaRQSConvTileConstraint, PerTileReplacements
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, PerformanceHint, TilerModel, \
     calculate_flat_offset_in_bytes
-
-_NEUREKA_PE_H = 6
-_NEUREKA_PE_W = 6
-_NEUREKA_TP_IN = 32  # input channel parallelism
-_NEUREKA_TP_OUT = 32  # output channel parallelism
 
 
 class NeurekaPWConv2DTileConstraint(NeurekaConvTileConstraint):
@@ -81,6 +77,7 @@ class NeurekaPWConv2DTileConstraint(NeurekaConvTileConstraint):
         tiler_model.add_constraint(output_batch_var == 1)
 
         strides = parse_dict["strides"]
+        version: NeurekaVersion = parse_dict["neureka_version"]
 
         # LMACAN: Force full input channel to avoid partial results
         tiler_model.add_constraint(input_channel_var == input_channel_var.Max())
@@ -91,31 +88,31 @@ class NeurekaPWConv2DTileConstraint(NeurekaConvTileConstraint):
         tiler_model.add_constraint((input_width_var % strides[1]) == 0)
 
         # N-EUREKA tile constraints to align with N-EUREKA's hardware subtiling
-        if parse_dict["dim_im_out_x"] > _NEUREKA_PE_W:
+        if parse_dict["dim_im_out_x"] > version.output_subtile:
             tiler_model.add_tile_size_divisible_constraint(parse_dict,
                                                            "dim_im_out_x",
                                                            output_height_var,
-                                                           _NEUREKA_PE_W,
+                                                           version.output_subtile,
                                                            strategy = PerformanceHint(priority = 3))
         else:
             tiler_model.add_constraint(output_height_var == output_height_var.Max(),
                                        strategy = PerformanceHint(priority = 3))
 
-        if parse_dict["dim_im_out_y"] > _NEUREKA_PE_H:
+        if parse_dict["dim_im_out_y"] > version.output_subtile:
             tiler_model.add_tile_size_divisible_constraint(parse_dict,
                                                            "dim_im_out_y",
                                                            output_width_var,
-                                                           _NEUREKA_PE_H,
+                                                           version.output_subtile,
                                                            strategy = PerformanceHint(priority = 2))
         else:
             tiler_model.add_constraint(output_width_var == output_width_var.Max(),
                                        strategy = PerformanceHint(priority = 2))
 
-        if parse_dict["ch_im_out"] > _NEUREKA_TP_OUT:
+        if parse_dict["ch_im_out"] > version.cout_subtile:
             tiler_model.add_tile_size_divisible_constraint(parse_dict,
                                                            "ch_im_out",
                                                            output_channel_var,
-                                                           _NEUREKA_TP_OUT,
+                                                           version.cout_subtile,
                                                            strategy = PerformanceHint(priority = 1))
         else:
             tiler_model.add_constraint(output_channel_var == output_channel_var.Max(),

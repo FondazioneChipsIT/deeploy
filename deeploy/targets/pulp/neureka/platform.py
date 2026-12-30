@@ -7,11 +7,15 @@ import onnx_graphsurgeon as gs
 from deeploy import ConstantBuffer, NetworkContext, NodeTemplate
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
+from deeploy.targets.pulp.neureka.bindings import neureka_mapping
 from deeploy.targets.pulp.neureka.engine import NeurekaEngine
+from deeploy.targets.pulp.neureka.hardware import NEUREKA, SIRACUSA_SOC
 from deeploy.targets.pulp.neureka.templates.allocate_template import neureka_generic_global_init_template
 from deeploy.targets.pulp.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
     pulp_include_list, pulp_mapping
 from deeploy.targets.pulp.soc.buffers import PULPStructBuffer, PULPTransientBuffer, PULPVariableBuffer
+from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
+from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
 
 
 class NeurekaConstantBuffer(ConstantBuffer):
@@ -35,7 +39,10 @@ class NeurekaPlatform(PULPPlatform):
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
         if engines is None:
-            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
+            engines = [
+                NeurekaEngine("Neureka", neureka_mapping(MchanDma(), l3_dma_hack), NEUREKA, SIRACUSA_SOC),
+                PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)
+            ]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
 
@@ -51,7 +58,10 @@ class MemoryNeurekaPlatform(MemoryPULPPlatform):
                  struct_buffer = PULPStructBuffer,
                  transient_buffer = PULPTransientBuffer) -> None:
         if engines is None:
-            engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)]
+            engines = [
+                NeurekaEngine("Neureka", neureka_mapping(MchanDma(), l3_dma_hack), NEUREKA, SIRACUSA_SOC),
+                PULPClusterEngine("PULPCluster", pulp_mapping, pulp_include_list)
+            ]
         super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
                          struct_buffer, transient_buffer)
         self.weight_memory_level = weight_memory_level

@@ -7,6 +7,7 @@ from abc import abstractmethod
 import numpy as np
 
 from deeploy import ConstantBuffer, NetworkContext, NodeTemplate, OperatorRepresentation
+from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
 
 
 def _get_num_tiles(full_dim: int, tile_dim: int) -> int:
@@ -55,12 +56,12 @@ class NeurekaConvTemplate(NodeTemplate):
     @abstractmethod
     def get_counters(cls, channel_in: int, height_out: int, width_out: int, channel_out: int, padding_bottom: int,
                      padding_right: int,
-                     op_repr: OperatorRepresentation) -> tuple[int, int, int, int, int, int, int, int, int, int]:
+                     version: NeurekaVersion) -> tuple[int, int, int, int, int, int, int, int, int, int]:
         pass
 
     @classmethod
     @abstractmethod
-    def get_weight_strides(cls, channel_in: int) -> tuple[int, int, int]:
+    def get_weight_strides(cls, channel_in: int, version: NeurekaVersion) -> tuple[int, int, int]:
         pass
 
     @classmethod
@@ -73,6 +74,7 @@ class NeurekaConvTemplate(NodeTemplate):
         data_in: ConstantBuffer = ctxt.lookup(op_repr['data_in'])
         data_out: ConstantBuffer = ctxt.lookup(op_repr['data_out'])
         weight: ConstantBuffer = ctxt.lookup(op_repr['weight'])
+        version: NeurekaVersion = op_repr["neureka_version"]
 
         op_repr['input_signed'] = data_in._type.referenced_type.type_min < 0
         op_repr['use_relu'] = data_out._type.referenced_type.type_min >= 0
@@ -104,7 +106,7 @@ class NeurekaConvTemplate(NodeTemplate):
 
         n_ko, n_ki, n_ho, n_wo, b_ko, b_ki, b_ho, b_wo, b_hi, b_wi = self.get_counters(
             op_repr["ch_im_in"], op_repr["dim_im_out_x"], op_repr["dim_im_out_y"], op_repr["ch_im_out"],
-            op_repr["padding_y_bottom"], op_repr["padding_x_right"], op_repr)
+            op_repr["padding_y_bottom"], op_repr["padding_x_right"], version)
 
         op_repr["nKo"] = n_ko
         op_repr["nKi"] = n_ki
@@ -117,7 +119,7 @@ class NeurekaConvTemplate(NodeTemplate):
         op_repr["bHi"] = b_hi
         op_repr["bWi"] = b_wi
 
-        weight_stride_d0, weight_stride_d1, weight_stride_d2 = self.get_weight_strides(op_repr["ch_im_in"])
+        weight_stride_d0, weight_stride_d1, weight_stride_d2 = self.get_weight_strides(op_repr["ch_im_in"], version)
 
         op_repr["weightStrideD0"] = weight_stride_d0
         op_repr["weightStrideD1"] = weight_stride_d1
@@ -145,16 +147,16 @@ class Neureka2DPWConvTemplate(NeurekaConvTemplate):
     @classmethod
     def get_counters(cls, channel_in: int, height_out: int, width_out: int, channel_out: int, padding_bottom: int,
                      padding_right: int,
-                     op_repr: OperatorRepresentation) -> tuple[int, int, int, int, int, int, int, int, int, int]:
-        n_channel_out_subtiles = _get_num_tiles(channel_out, 32)
-        n_channel_in_subtiles = _get_num_tiles(channel_in, 32)
-        n_height_out_subtiles = _get_num_tiles(height_out, 6)
-        n_width_out_subtiles = _get_num_tiles(width_out, 6)
+                     version: NeurekaVersion) -> tuple[int, int, int, int, int, int, int, int, int, int]:
+        n_channel_out_subtiles = _get_num_tiles(channel_out, version.cout_subtile)
+        n_channel_in_subtiles = _get_num_tiles(channel_in, version.cin_subtile_1x1)
+        n_height_out_subtiles = _get_num_tiles(height_out, version.output_subtile)
+        n_width_out_subtiles = _get_num_tiles(width_out, version.output_subtile)
 
-        channel_out_border = _get_border_tile_size(channel_out, 32)
-        channel_in_border = _get_border_tile_size(channel_in, 32)
-        height_out_border = _get_border_tile_size(height_out, 6)
-        width_out_border = _get_border_tile_size(width_out, 6)
+        channel_out_border = _get_border_tile_size(channel_out, version.cout_subtile)
+        channel_in_border = _get_border_tile_size(channel_in, version.cin_subtile_1x1)
+        height_out_border = _get_border_tile_size(height_out, version.output_subtile)
+        width_out_border = _get_border_tile_size(width_out, version.output_subtile)
         height_in_border = height_out_border - padding_bottom
         width_in_border = width_out_border - padding_right
 
@@ -163,10 +165,9 @@ class Neureka2DPWConvTemplate(NeurekaConvTemplate):
                 width_in_border)
 
     @classmethod
-    def get_weight_strides(cls, channel_in: int) -> tuple[int, int, int]:
-        n_channel_in = _get_num_tiles(channel_in, 32)
-        _neureka_weight_bandwidth_bytes = 32
-        return _neureka_weight_bandwidth_bytes, _neureka_weight_bandwidth_bytes * n_channel_in, 0
+    def get_weight_strides(cls, channel_in: int, version: NeurekaVersion) -> tuple[int, int, int]:
+        n_channel_in = _get_num_tiles(channel_in, version.cin_subtile_1x1)
+        return version.weight_bandwidth_bytes, version.weight_bandwidth_bytes * n_channel_in, 0
 
     @classmethod
     def get_conf0(cls, output_bits: int, weight_bits: int, input_signed: bool, use_wmem: bool) -> int:
@@ -191,18 +192,16 @@ class Neureka2DDWConvTemplate(NeurekaConvTemplate):
     @classmethod
     def get_counters(cls, channel_in: int, height_out: int, width_out: int, channel_out: int, padding_bottom: int,
                      padding_right: int,
-                     op_repr: OperatorRepresentation) -> tuple[int, int, int, int, int, int, int, int, int, int]:
-        _ = op_repr  # operatorRepresentation not accessed for now because it's just for pointwise kernels
-
-        n_channel_out_subtiles = _get_num_tiles(channel_out, 28)
+                     version: NeurekaVersion) -> tuple[int, int, int, int, int, int, int, int, int, int]:
+        n_channel_out_subtiles = _get_num_tiles(channel_out, version.cin_subtile_3x3)
         n_channel_in_subtiles = n_channel_out_subtiles
-        n_height_out_subtiles = _get_num_tiles(height_out, 6)
-        n_width_out_subtiles = _get_num_tiles(width_out, 6)
+        n_height_out_subtiles = _get_num_tiles(height_out, version.output_subtile)
+        n_width_out_subtiles = _get_num_tiles(width_out, version.output_subtile)
 
-        channel_out_border = _get_border_tile_size(channel_out, 28)
+        channel_out_border = _get_border_tile_size(channel_out, version.cin_subtile_3x3)
         channel_in_border = channel_out_border
-        height_out_border = _get_border_tile_size(height_out, 6)
-        width_out_border = _get_border_tile_size(width_out, 6)
+        height_out_border = _get_border_tile_size(height_out, version.output_subtile)
+        width_out_border = _get_border_tile_size(width_out, version.output_subtile)
         height_in_border = height_out_border + 2 - padding_bottom
         width_in_border = width_out_border + 2 - padding_right
 
@@ -211,9 +210,8 @@ class Neureka2DDWConvTemplate(NeurekaConvTemplate):
                 width_in_border)
 
     @classmethod
-    def get_weight_strides(cls, channel_in: int) -> tuple[int, int, int]:
-        _neureka_weight_bandwidth_bytes = 32
-        return _neureka_weight_bandwidth_bytes, 0, 0
+    def get_weight_strides(cls, channel_in: int, version: NeurekaVersion) -> tuple[int, int, int]:
+        return version.weight_bandwidth_bytes, 0, 0
 
     @classmethod
     def get_conf0(cls, output_bits: int, weight_bits: int, input_signed: bool, use_wmem: bool) -> int:
@@ -238,18 +236,16 @@ class Neureka2DDenseConvTemplate(NeurekaConvTemplate):
     @classmethod
     def get_counters(cls, channel_in: int, height_out: int, width_out: int, channel_out: int, padding_bottom: int,
                      padding_right: int,
-                     op_repr: OperatorRepresentation) -> tuple[int, int, int, int, int, int, int, int, int, int]:
-        _ = op_repr  # operatorRepresentation not accessed for now because it's just for pointwise kernels
+                     version: NeurekaVersion) -> tuple[int, int, int, int, int, int, int, int, int, int]:
+        n_channel_out_subtiles = _get_num_tiles(channel_out, version.cout_subtile)
+        n_channel_in_subtiles = _get_num_tiles(channel_in, version.cin_subtile_3x3)
+        n_height_out_subtiles = _get_num_tiles(height_out, version.output_subtile)
+        n_width_out_subtiles = _get_num_tiles(width_out, version.output_subtile)
 
-        n_channel_out_subtiles = _get_num_tiles(channel_out, 32)
-        n_channel_in_subtiles = _get_num_tiles(channel_in, 28)
-        n_height_out_subtiles = _get_num_tiles(height_out, 6)
-        n_width_out_subtiles = _get_num_tiles(width_out, 6)
-
-        channel_out_border = _get_border_tile_size(channel_out, 32)
-        channel_in_border = _get_border_tile_size(channel_in, 28)
-        height_out_border = _get_border_tile_size(height_out, 6)
-        width_out_border = _get_border_tile_size(width_out, 6)
+        channel_out_border = _get_border_tile_size(channel_out, version.cout_subtile)
+        channel_in_border = _get_border_tile_size(channel_in, version.cin_subtile_3x3)
+        height_out_border = _get_border_tile_size(height_out, version.output_subtile)
+        width_out_border = _get_border_tile_size(width_out, version.output_subtile)
         height_in_border = height_out_border + 2 - padding_bottom
         width_in_border = width_out_border + 2 - padding_right
 
@@ -258,10 +254,9 @@ class Neureka2DDenseConvTemplate(NeurekaConvTemplate):
                 width_in_border)
 
     @classmethod
-    def get_weight_strides(cls, channel_in: int) -> tuple[int, int, int]:
-        n_channel_in = _get_num_tiles(channel_in, 28)
-        _neureka_weight_bandwidth_bytes = 32
-        return _neureka_weight_bandwidth_bytes, _neureka_weight_bandwidth_bytes * 8 * n_channel_in, 0
+    def get_weight_strides(cls, channel_in: int, version: NeurekaVersion) -> tuple[int, int, int]:
+        n_channel_in = _get_num_tiles(channel_in, version.cin_subtile_3x3)
+        return version.weight_bandwidth_bytes, version.weight_bandwidth_bytes * 8 * n_channel_in, 0
 
     @classmethod
     def get_conf0(cls, output_bits: int, weight_bits: int, input_signed: bool, use_wmem: bool) -> int:
@@ -325,9 +320,9 @@ neureka_task_t task = {
 
 neureka_task_execution_template_str = """
 // N-EUREKA Task Execution
-neureka_nnx_dispatch_wait(neureka_siracusa_get_dev());
-neureka_nnx_dispatch(neureka_siracusa_get_dev(), &task);
-neureka_nnx_resolve_wait(neureka_siracusa_get_dev(), &task);
+neureka_nnx_dispatch_wait(${neureka_device});
+neureka_nnx_dispatch(${neureka_device}, &task);
+neureka_nnx_resolve_wait(${neureka_device}, &task);
 """
 
 neureka_rqnt_pw_conv2d_template = Neureka2DPWConvTemplate(neureka_task_init_template_str +

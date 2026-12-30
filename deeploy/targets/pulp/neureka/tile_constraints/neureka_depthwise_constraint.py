@@ -4,16 +4,13 @@
 
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import uint32_t
+from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
 from deeploy.targets.pulp.neureka.templates.conv_template import Neureka2DDWConvTemplate
 from deeploy.targets.pulp.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
     NeurekaRQSConvTileConstraint, PerTileReplacements
 from deeploy.tiling import AbsoluteHyperRectangle, HyperRectangle, NodeMemoryConstraint, PerformanceHint, TilerModel, \
     calculate_flat_offset_in_bytes
 
-# Neureka packs depthwise weights into "cinMajor" blocks of this many channels (see
-# NeurekaAdjustWeightMemoryLayoutPass). A channel tile can therefore only start on a boundary that
-# is a multiple of this value.
-_neureka_cin_subtile_3x3 = 28
 _NEUREKA_KERNEL_HEIGHT_3x3 = 3
 _NEUREKA_KERNEL_WIDTH_3x3 = 3
 
@@ -30,6 +27,7 @@ class NeurekaDWConv2DTileConstraint(NeurekaConvTileConstraint):
 
         strides = parse_dict["strides"]
         pads = parse_dict["pads"]
+        version: NeurekaVersion = parse_dict["neureka_version"]
 
         for buffer_name in [input_buffer_name, weight_buffer_name, output_buffer_name]:
             tiler_model.add_tensor_dim_to_model(ctxt, buffer_name)
@@ -54,11 +52,11 @@ class NeurekaDWConv2DTileConstraint(NeurekaConvTileConstraint):
 
         tiler_model.add_constraint(weight_out_channel_var == weight_out_channel_var.Max())  # dummy since cout=1
 
-        # Since channels are packed in blocks of _NEUREKA_CIN_SUBTILE_3x3 channels, either
+        # Since channels are packed in blocks of version.cin_subtile_3x3 channels, either
         # - channels are not tiled (single tile == full size) or
-        # - channels are tiles with a tile size multiple of _NEUREKA_CIN_SUBTILE_3x3
+        # - channels are tiles with a tile size multiple of version.cin_subtile_3x3
         tiler_model.add_constraint((output_channel_var == output_channel_var.Max()) +
-                                   ((output_channel_var % _neureka_cin_subtile_3x3) == 0) >= 1)
+                                   ((output_channel_var % version.cin_subtile_3x3) == 0) >= 1)
 
         tiler_model.add_constraint(input_height_var >= _NEUREKA_KERNEL_HEIGHT_3x3)
         tiler_model.add_constraint(input_width_var >= _NEUREKA_KERNEL_WIDTH_3x3)
@@ -113,16 +111,17 @@ class NeurekaDWConv2DTileConstraint(NeurekaConvTileConstraint):
         weight_buffer = ctxt.lookup(op_repr['weight'])
         assert isinstance(weight_buffer, VariableBuffer)
         weight_shape = weight_buffer.shape
+        version: NeurekaVersion = op_repr["neureka_version"]
 
         # The DW weight is never tiled: it is always resident in full (in SRAM for the wmem case, or DMA'd
         # whole into L1 otherwise). It is packed as (cout=1, cinMajor, bits, bandwidthBytes), where the
-        # channels live in the cinMajor dimension in blocks of _NEUREKA_CIN_SUBTILE_3x3. A channel tile
-        # starting at COffset (guaranteed to be a multiple of _NEUREKA_CIN_SUBTILE_3x3 by the geometrical
-        # constraint) therefore starts at cinMajor block COffset // _NEUREKA_CIN_SUBTILE_3x3, so we offset
+        # channels live in the cinMajor dimension in blocks of version.cin_subtile_3x3. A channel tile
+        # starting at COffset (guaranteed to be a multiple of version.cin_subtile_3x3 by the geometrical
+        # constraint) therefore starts at cinMajor block COffset // version.cin_subtile_3x3, so we offset
         # the weight base to that block.
         for absolute_cube in absolute_output_cubes:
             c_offset = absolute_cube.absolute_offset[-1]
-            cin_major_offset = c_offset // _neureka_cin_subtile_3x3
+            cin_major_offset = c_offset // version.cin_subtile_3x3
             weight_cube = HyperRectangle((0, cin_major_offset, 0, 0),
                                          (weight_shape[0], 1, weight_shape[-2], weight_shape[-1]))
             rep.append('weight_addr_offset', uint32_t, calculate_flat_offset_in_bytes(weight_cube, weight_buffer))
