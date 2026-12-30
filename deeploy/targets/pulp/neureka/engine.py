@@ -4,8 +4,9 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentEngine, NodeMapper
+from deeploy import NodeMapper
 from deeploy.stdlib.layers import ConvLayer
+from deeploy.targets.pulp.cluster.engine import PULPEngine
 from deeploy.targets.pulp.cluster.layers import PULPRQSConvLayer
 from deeploy.targets.pulp.neureka.parsers import NeurekaDenseConv2DParser, NeurekaDWConv2DParser, \
     NeurekaPWConv2DParser, NeurekaRQSDenseConv2DParser, NeurekaRQSDWConv2DParser, NeurekaRQSPWConv2DParser
@@ -43,7 +44,7 @@ neureka_nnx_init(neureka_siracusa_get_dev(), &conf);
 """
 
 
-class NeurekaEngine(DeploymentEngine):
+class NeurekaEngine(PULPEngine):
 
     def __init__(self,
                  name: str,

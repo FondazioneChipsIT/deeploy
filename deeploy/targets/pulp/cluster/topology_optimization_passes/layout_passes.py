@@ -2,7 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from __future__ import annotations
+
+from collections.abc import Sequence
 from functools import partial
+from typing import TYPE_CHECKING
 
 import numpy as np
 import onnx_graphsurgeon as gs
@@ -11,11 +15,14 @@ from deeploy.passes import Match, NonBranchingMatcher, ReplaceSequentialPatternP
 from deeploy.stdlib.passes import NCHWtoNHWCMaxPoolPass, NCHWtoNHWCPadPass, append_transpose, is_depthwise, \
     nchw_to_nhwc_fun, prepend_transpose, single_node_pattern, transform_layout_const, transform_layout_permutation
 
+if TYPE_CHECKING:
+    from deeploy.targets.pulp.cluster.engine import PULPEngine
 
-def _pulp_nchw_to_nhwc_dw_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
+
+def pulp_nchw_to_nhwc_dw_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
     node = next(iter((match.nodes_map.values())))
 
-    if not is_depthwise(node):
+    if node.op != "RequantizedConv" or not is_depthwise(node):
         return graph
 
     channels_first = node.attrs.get("channels_first", True)
@@ -67,6 +74,8 @@ def _has_depthwise_consumer(node: gs.Node, channels: int) -> bool:
     consumers = node.outputs[0].outputs
     if len(consumers) != 1 or consumers[0].op not in ["Conv", "RequantizedConv"]:
         return False
+    if consumers[0].attrs.get("engine") != node.attrs.get("engine"):
+        return False
     return consumers[0].attrs.get("group", 1) == channels
 
 
@@ -114,7 +123,7 @@ def is_pulp_pointwise(node: gs.Node) -> bool:
     return weight_shape[0] % 2 == 0 and ch_in % 4 == 0
 
 
-def _pulp_nchw_to_nhwc_pw_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
+def pulp_nchw_to_nhwc_pw_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
     node = next(iter((match.nodes_map.values())))
 
     if not is_pulp_pointwise(node):
@@ -140,33 +149,14 @@ def _pulp_nchw_to_nhwc_pw_fun(graph: gs.Graph, match: Match, name: str, default_
     return graph
 
 
-@contextagnostic
-class PULPNCHWtoNHWCPwConvPass(ReplaceSequentialPatternPass):
-
-    def __init__(self, default_channels_first: bool = True):
-        graph = single_node_pattern(op = "RequantizedConv")
-        name = "_PULP_NCHW_TO_NHWC_PW_CONV_PASS"
-        super().__init__(graph, partial(_pulp_nchw_to_nhwc_pw_fun, default_channels_first = default_channels_first),
-                         name)
-
-
-@contextagnostic
-class PULPNCHWtoNHWCDwConvPass(ReplaceSequentialPatternPass):
-
-    def __init__(self, default_channels_first: bool = True):
-        graph = single_node_pattern(op = "RequantizedConv")
-        name = "_PULP_NCHW_TO_NHWC_DW_CONV_PASS"
-        super().__init__(graph, partial(_pulp_nchw_to_nhwc_dw_fun, default_channels_first = default_channels_first),
-                         name)
-
-
 def is_pulp_stem_conv(node: gs.Node) -> bool:
     """First-layer convolution that can stay channels-first on both sides.
 
     Both ends have to want that layout: the input must be a graph input, which
-    arrives channels-first, and the consumer must be a depthwise convolution,
-    which reads channels-first. Feeding a dense convolution instead would only
-    move the transpose rather than remove it. The shape is the one
+    arrives channels-first, and the consumer must be a depthwise convolution on
+    the same engine, which reads channels-first. Feeding a dense convolution,
+    or a depthwise one on another engine, would only move the transpose rather
+    than remove it. The shape is the one
     PULPStemConv3x3.c has a fast path for; anything else would land in its
     reference loop, which is far slower than the im2col kernel it replaced.
     """
@@ -197,7 +187,7 @@ def is_pulp_stem_conv(node: gs.Node) -> bool:
     return _has_depthwise_consumer(node, weight_shape[0])
 
 
-def _pulp_nchw_to_nhwc_conv_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
+def pulp_nchw_to_nhwc_conv_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool = True):
     node = next(iter((match.nodes_map.values())))
 
     if is_pulp_stem_conv(node):
@@ -206,25 +196,51 @@ def _pulp_nchw_to_nhwc_conv_fun(graph: gs.Graph, match: Match, name: str, defaul
     return nchw_to_nhwc_fun(graph, match, name, default_channels_first)
 
 
+CONV_LAYOUT_STEPS = ("depthwise", "pointwise", "other")
+
+
+def _engine_conv_layout_fun(graph: gs.Graph, match: Match, name: str, engines: Sequence[PULPEngine], step: str,
+                            default_channels_first: bool) -> gs.Graph:
+    node = next(iter((match.nodes_map.values())))
+
+    if "engine" in node.attrs:
+        engine = next((engine for engine in engines if engine.name == node.attrs["engine"]), None)
+    else:
+        engine = next((engine for engine in engines if node.op in engine.mapping), None)
+    layout_fun = None if engine is None else engine.conv_layout(step)
+    if layout_fun is None:
+        return graph
+
+    return layout_fun(graph, match, name, default_channels_first)
+
+
 @contextagnostic
 class PULPNCHWtoNHWCConvPass(ReplaceSequentialPatternPass):
 
-    def __init__(self, default_channels_first: bool = True):
+    def __init__(self, engines: Sequence[PULPEngine], step: str, default_channels_first: bool = True):
         graph = single_node_pattern(op = "Conv|RequantizedConv")
-        name = "_PULP_NCHW_TO_NHWC_CONV_PASS"
-        super().__init__(graph, partial(_pulp_nchw_to_nhwc_conv_fun, default_channels_first = default_channels_first),
-                         name, NonBranchingMatcher(regex_op = True))
+        name = f"_PULP_NCHW_TO_NHWC_{step.upper()}_CONV_PASS"
+        super().__init__(
+            graph,
+            partial(_engine_conv_layout_fun,
+                    engines = engines,
+                    step = step,
+                    default_channels_first = default_channels_first), name, NonBranchingMatcher(regex_op = True))
 
 
 @contextagnostic
 class PULPNCHWtoNHWCPass(SequentialPass):
+    """Move pads, max pools and convolutions to the default layout.
 
-    def __init__(self, default_channels_first: bool = True):
+    Each convolution gets the layout of the engine it runs on. The
+    convolutions go in three steps: depthwise, pointwise, then the
+    others. At each step, the pass calls the engine's `conv_layout`.
+    """
+
+    def __init__(self, engines: Sequence[PULPEngine], default_channels_first: bool = True):
         passes = [
             NCHWtoNHWCPadPass(default_channels_first),
             NCHWtoNHWCMaxPoolPass(default_channels_first),
-            PULPNCHWtoNHWCDwConvPass(default_channels_first),
-            PULPNCHWtoNHWCPwConvPass(default_channels_first),
-            PULPNCHWtoNHWCConvPass(default_channels_first),
+            *(PULPNCHWtoNHWCConvPass(engines, step, default_channels_first) for step in CONV_LAYOUT_STEPS),
         ]
         super().__init__(*passes)

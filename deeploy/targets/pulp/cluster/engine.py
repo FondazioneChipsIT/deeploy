@@ -2,11 +2,42 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from collections.abc import Callable
+
+import onnx_graphsurgeon as gs
+
 from deeploy import DeploymentEngine, ONNXLayer, OperatorRepresentation
+from deeploy.passes import Match
+from deeploy.stdlib.passes import nchw_to_nhwc_dw_fun, nchw_to_nhwc_fun
+from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import pulp_nchw_to_nhwc_conv_fun, \
+    pulp_nchw_to_nhwc_dw_fun, pulp_nchw_to_nhwc_pw_fun
+
+ConvLayoutFun = Callable[[gs.Graph, Match, str, bool], gs.Graph]
 
 
 class PULPEngine(DeploymentEngine):
     """Engine of a PULP platform, with hooks the PULP deployer calls."""
+
+    def conv_layout(self, step: str) -> ConvLayoutFun | None:
+        """Return the layout function of a step for this engine's convs.
+
+        `PULPNCHWtoNHWCPass` moves convolutions to the default layout in
+        three steps: "depthwise", "pointwise", then "other". At each
+        step, it applies the function of each convolution's engine.
+
+        Parameters
+        ----------
+        step : str
+            One of `CONV_LAYOUT_STEPS`.
+
+        Returns
+        -------
+        ConvLayoutFun | None
+            Function that rewrites a matched convolution, or None to
+            leave it to a later step. By default, the layouts of the
+            generic `NCHWtoNHWCPass`.
+        """
+        return {"depthwise": nchw_to_nhwc_dw_fun, "other": nchw_to_nhwc_fun}.get(step)
 
     def annotate(self, op_repr: OperatorRepresentation) -> None:
         """Add this engine's values to a node's operator representation.
@@ -40,6 +71,13 @@ class PULPClusterEngine(PULPEngine):
         """
         super().__init__(name, mapping, include_list = include_list)
         self.n_cores = n_cores
+
+    def conv_layout(self, step: str) -> ConvLayoutFun | None:
+        return {
+            "depthwise": pulp_nchw_to_nhwc_dw_fun,
+            "pointwise": pulp_nchw_to_nhwc_pw_fun,
+            "other": pulp_nchw_to_nhwc_conv_fun,
+        }[step]
 
     def annotate(self, op_repr: OperatorRepresentation) -> None:
         op_repr["n_cores"] = self.n_cores

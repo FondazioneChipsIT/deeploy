@@ -12,10 +12,7 @@ import onnx_graphsurgeon as gs
 
 from deeploy.engines import EngineDiscolorationPass
 from deeploy.passes import Match, NonBranchingMatcher, ReplaceSequentialPatternPass, SequentialPass, contextagnostic
-from deeploy.stdlib.passes import NCHWtoNHWCConvPass, NCHWtoNHWCMaxPoolPass, NCHWtoNHWCPadPass, \
-    RemoveGlobalOutputReshapePass, ReshapeConstOptPass, ReshapeMergePass, create_reshape, is_depthwise, \
-    nchw_to_nhwc_dw_fun, single_node_pattern
-from deeploy.targets.pulp.cluster.topology_optimization_passes.layout_passes import _pulp_nchw_to_nhwc_dw_fun
+from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, ReshapeMergePass, create_reshape
 
 
 def _weight_encode(weight: npt.NDArray[np.uint8], bits: int, depthwise: bool = False) -> npt.NDArray[np.uint8]:
@@ -258,56 +255,6 @@ class NeurekaReshapePointwiseConvolutionPass(ReplaceSequentialPatternPass):
                     default_channels_first = default_channels_first,
                     neureka_engine_name = neureka_engine_name), "_NEUREKA_RESHAPE_POINTWISE_CONVOLUTION_PASS",
             NonBranchingMatcher(regex_op = True))
-
-
-def _neureka_nchw_to_nhwc_dw_conv_fun(graph: gs.Graph, match: Match, name: str, default_channels_first: bool,
-                                      neureka_engine_name: str) -> gs.Graph:
-    node = next(iter(match.nodes_map.values()))
-
-    if not is_depthwise(node):
-        return graph
-
-    # DW convs have different data layouts depending on the engine that executes them:
-    #   - N-EUREKA reads the input channels-last (NHWC) and the weight with the filter dimension last,
-    #   - the PULP cluster kernel reads the input channels-first (NCHW) and the weight with the filter
-    #     dimension first (see PULPOpen DWConvTileConstraint).
-    # We dispatch on the engine the conv was colored with. This is authoritative here because the conv+requant
-    # merge preserves the convolution's engine color (see PULPConvRequantMergePass), so the coloring interleaved
-    # before this pass has already assigned the fused RequantizedConv to the correct engine.
-    if node.attrs.get("engine") == neureka_engine_name:
-        return nchw_to_nhwc_dw_fun(graph, match, name, default_channels_first)
-    return _pulp_nchw_to_nhwc_dw_fun(graph, match, name, default_channels_first)
-
-
-@contextagnostic
-class NeurekaNCHWtoNHWCDwConvPass(ReplaceSequentialPatternPass):
-
-    def __init__(self, default_channels_first: bool, neureka_engine_name: str):
-        graph = single_node_pattern(op = "RequantizedConv|Conv")
-        name = "_NEUREKA_NCHW_TO_NHWC_DW_CONV_PASS"
-        super().__init__(
-            graph,
-            partial(_neureka_nchw_to_nhwc_dw_conv_fun,
-                    default_channels_first = default_channels_first,
-                    neureka_engine_name = neureka_engine_name), name, NonBranchingMatcher(regex_op = True))
-
-
-@contextagnostic
-class NeurekaNCHWtoNHWCPass(SequentialPass):
-    """Channels-last lowering pass for the N-EUREKA pipeline.
-
-    Behaves like PULPNCHWtoNHWCPass/NCHWtoNHWCPass for pads, maxpools and regular convolutions, but lowers each
-    depthwise convolution with the layout expected by the engine that will execute it (N-EUREKA or PULP cluster).
-    """
-
-    def __init__(self, default_channels_first: bool, neureka_engine_name: str):
-        passes = [
-            NCHWtoNHWCPadPass(default_channels_first),
-            NCHWtoNHWCMaxPoolPass(default_channels_first),
-            NeurekaNCHWtoNHWCDwConvPass(default_channels_first, neureka_engine_name),
-            NCHWtoNHWCConvPass(default_channels_first),
-        ]
-        super().__init__(*passes)
 
 
 class ConvEngineDiscolorationPass(EngineDiscolorationPass):

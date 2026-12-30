@@ -49,7 +49,7 @@ class PULPDeployer(SignPropDeployer):
 
         self.lowering_optimizer.passes += [
             TransposeMatmulInputsPass(),
-            PULPNCHWtoNHWCPass(self.default_channels_first),
+            PULPNCHWtoNHWCPass(self.platform.engines, self.default_channels_first),
             TransposeSplitPass(),
             RQAddTransposeSquashPass(),
             TransposeSplitPass(),
