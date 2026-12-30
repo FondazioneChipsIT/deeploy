@@ -5,11 +5,15 @@
 from deeploy import NodeBinding
 from deeploy.data_types import int8_t, int32_t, pointer_class, uint8_t
 from deeploy.stdlib.type_checkers import ConvChecker
+from deeploy.targets.pulp.cluster.bindings import cluster_transformers
 from deeploy.targets.pulp.cluster.type_checkers import PULPConvChecker
 from deeploy.targets.pulp.neureka.templates.conv_template import neureka_dense_conv2d_template, \
     neureka_dw_conv2d_template, neureka_pw_conv2d_template, neureka_rqnt_dense_conv2d_template, \
     neureka_rqnt_dw_conv2d_template, neureka_rqnt_pw_conv2d_template
-from deeploy.targets.pulp.pulpopen.bindings import cluster_transformer
+from deeploy.targets.pulp.soc.dma.l3_dma import l3_dma_hack
+from deeploy.targets.pulp.soc.dma.mchan_dma import MchanDma
+
+_, cluster_transformer = cluster_transformers(MchanDma(), l3_dma_hack)
 
 neureka_rqs_pw_conv2d_bindings = [
     NodeBinding(
