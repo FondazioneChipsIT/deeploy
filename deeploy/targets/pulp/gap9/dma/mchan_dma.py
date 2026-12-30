@@ -28,11 +28,11 @@ class GAP9MchanDma(AsyncDma):
     _transfer_templates = {
         1:
             NodeTemplate(
-                "{ mchan_transfer_t __mchan_tmp = { .cmd = ${cmd}, .size = ${size}, .loc = ${loc}, .ext = ${ext} }; mchan_transfer_push_1d(__mchan_tmp); }"
+                "{ mchan_transfer_t __mchan_tmp = { .cmd = ${cmd}, .size = ${transfer_size}, .loc = ${loc}, .ext = ${ext} }; mchan_transfer_push_1d(__mchan_tmp); }"
             ),
         2:
             NodeTemplate(
-                "{ mchan_transfer_t __mchan_tmp = { .cmd = ${cmd}, .size = ${size}, .loc = ${loc}, .ext = ${ext}, .ext_size_1d = ${size_1d}, .ext_stride_1d = ${stride_2d} }; mchan_transfer_push_2d(__mchan_tmp); }"
+                "{ mchan_transfer_t __mchan_tmp = { .cmd = ${cmd}, .size = ${transfer_size}, .loc = ${loc}, .ext = ${ext}, .ext_size_1d = ${size_1d}, .ext_stride_1d = ${stride_2d} }; mchan_transfer_push_2d(__mchan_tmp); }"
             ),
     }
     _waiting_strategy = DirectionWaitingStrategy(MchanTransferFuture, "transfer")
@@ -81,7 +81,7 @@ class GAP9MchanDma(AsyncDma):
 
         # cmd = (flags << 17) + size, matching PULPOpen MchanDma pattern
         op_repr["cmd"] = (mchan_flags << 17) + mchan_transfer_size
-        op_repr["size"] = mchan_transfer_size
+        op_repr["transfer_size"] = mchan_transfer_size
 
         if transfer_rank == 2:
             op_repr["size_1d"] = shape[1]
