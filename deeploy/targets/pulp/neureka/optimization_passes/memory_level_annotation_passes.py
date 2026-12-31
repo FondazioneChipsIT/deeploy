@@ -5,9 +5,29 @@
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, NetworkContext
+from deeploy import ConstantBuffer, NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.memory_hierarchy import MemoryLevel
 from deeploy.passes import SequentialPass
+
+
+def in_weight_memory(buffer: VariableBuffer, op_repr: OperatorRepresentation) -> bool:
+    """Whether a buffer is in the weight memory of the node's Neureka.
+
+    Parameters
+    ----------
+    buffer : VariableBuffer
+        Buffer to check.
+    op_repr : OperatorRepresentation
+        Representation of a Neureka node, annotated by its engine.
+
+    Returns
+    -------
+    bool
+        True if the engine has a weight memory and the buffer is in
+        it.
+    """
+    level = op_repr["neureka_weight_memory"]
+    return level is not None and getattr(buffer, "_memoryLevel", None) == level
 
 
 class AnnotateNeurekaWeightMemoryLevel(SequentialPass):

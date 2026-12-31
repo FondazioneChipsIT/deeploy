@@ -4,6 +4,7 @@
 
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import uint32_t
+from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import in_weight_memory
 from deeploy.targets.pulp.neureka.templates.conv_template import Neureka2DDenseConvTemplate
 from deeploy.targets.pulp.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
     NeurekaRQSConvTileConstraint, PerTileReplacements
@@ -47,7 +48,7 @@ class NeurekaDenseConv2DTileConstraint(NeurekaConvTileConstraint):
         tiler_model.add_constraint(output_batch_var == input_batch_var)
 
         weight_buffer = ctxt.lookup(weight_buffer_name)
-        if hasattr(weight_buffer, "_memoryLevel") and weight_buffer._memoryLevel == "WeightMemory_SRAM":
+        if in_weight_memory(weight_buffer, parse_dict):
             # No tiling. Weight tensor is a constant statically placed in the weight memory (wmem)
             tiler_model.add_constraint(weight_out_channel_var == weight_out_channel_var.Max())
         else:
@@ -103,7 +104,7 @@ class NeurekaDenseConv2DTileConstraint(NeurekaConvTileConstraint):
         assert isinstance(weight_buffer, VariableBuffer)
         weight_shape = weight_buffer.shape
 
-        if hasattr(weight_buffer, "_memoryLevel") and weight_buffer._memoryLevel == "WeightMemory_SRAM":
+        if in_weight_memory(weight_buffer, op_repr):
             for absolute_cube in absolute_output_cubes:
                 c_offset, c_size = absolute_cube.absolute_offset[-1], absolute_cube.rectangle.dims[-1]
                 weight_cube = HyperRectangle((c_offset, 0, 0, 0),

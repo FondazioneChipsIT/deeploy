@@ -8,6 +8,7 @@ import numpy as np
 
 from deeploy import ConstantBuffer, NetworkContext, NodeTemplate, OperatorRepresentation
 from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
+from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import in_weight_memory
 
 
 def _get_num_tiles(full_dim: int, tile_dim: int) -> int:
@@ -88,7 +89,7 @@ class NeurekaConvTemplate(NodeTemplate):
 
         op_repr["weight_addr_offset"] = 0
 
-        op_repr["use_wmem"] = hasattr(weight, "_memoryLevel") and weight._memoryLevel == "WeightMemory_SRAM"
+        op_repr["use_wmem"] = in_weight_memory(weight, op_repr)
 
         dim_im_in_x_stride, dim_im_in_y_stride = io_strides_from_dimensions(op_repr["dim_im_in_y"], op_repr["ch_im_in"],
                                                                             op_repr["input_bits"])
@@ -128,7 +129,7 @@ class NeurekaConvTemplate(NodeTemplate):
         op_repr["conf0"] = self.get_conf0(op_repr["output_bits"], op_repr["weight_bits"], op_repr["input_signed"],
                                           op_repr["use_wmem"])
 
-        op_repr["wmem_addr_offset"] = 0x10400000 if op_repr["use_wmem"] else 0
+        op_repr["wmem_addr_offset"] = op_repr["neureka_weight_memory_base"] if op_repr["use_wmem"] else 0
 
         # If requantized
         if op_repr["mul"] != "NULL":

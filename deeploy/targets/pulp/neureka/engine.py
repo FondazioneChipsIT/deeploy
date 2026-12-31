@@ -5,9 +5,13 @@
 import onnx_graphsurgeon as gs
 
 from deeploy import ONNXLayer, OperatorRepresentation, TopologyOptimizationPass
+from deeploy.memory_hierarchy import MemoryLevel
+from deeploy.passes import SequentialPass
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.pulp.cluster.engine import PULPEngine
 from deeploy.targets.pulp.neureka.hardware import NeurekaSoC, NeurekaVersion
+from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import \
+    AnnotateNeurekaWeightMemoryLevel
 from deeploy.targets.pulp.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
     NeurekaOptimizationPass
 
@@ -20,7 +24,8 @@ class NeurekaEngine(PULPEngine):
                  mapping: dict[str, ONNXLayer],
                  version: NeurekaVersion,
                  soc: NeurekaSoC,
-                 enable_strides: bool = False) -> None:
+                 enable_strides: bool = False,
+                 use_weight_memory: bool = False) -> None:
         """Build the Neureka engine of a platform.
 
         Parameters
@@ -36,6 +41,9 @@ class NeurekaEngine(PULPEngine):
         enable_strides : bool
             Whether Neureka runs convolutions with strides other
             than 1.
+        use_weight_memory : bool
+            Whether the weights that fit go in the SoC's weight
+            memory. Otherwise they stay with the other constants.
         """
         include_list = [
             "pulp_nnx_neureka.h", "pulp_nnx_util.h", soc.header, "neureka.h", "neureka_task.h", "neureka_gvsoc.h"
@@ -44,6 +52,31 @@ class NeurekaEngine(PULPEngine):
         self.version = version
         self.soc = soc
         self.enable_strides = enable_strides
+        self.use_weight_memory = use_weight_memory
+        self.weight_memory = MemoryLevel(soc.weight_memory_level, [], soc.weight_memory_size)
+
+    def memory_levels(self) -> list[MemoryLevel]:
+        """Return the memory levels the engine adds to the hierarchy.
+
+        Returns
+        -------
+        list[MemoryLevel]
+            The weight memory if used, else nothing.
+        """
+        return [self.weight_memory] if self.use_weight_memory else []
+
+    def memory_level_annotation_passes(self) -> list[SequentialPass]:
+        """Return the passes that place weights in the weight memory.
+
+        Returns
+        -------
+        list[SequentialPass]
+            The weight memory annotation if the weight memory is
+            used, else nothing.
+        """
+        if not self.use_weight_memory:
+            return []
+        return [AnnotateNeurekaWeightMemoryLevel(self.name, self.weight_memory)]
 
     def optimizer_passes(self) -> list[TopologyOptimizationPass]:
         return [RequantizedGemmToPwPass()]
@@ -57,6 +90,8 @@ class NeurekaEngine(PULPEngine):
     def annotate(self, op_repr: OperatorRepresentation) -> None:
         op_repr["neureka_version"] = self.version
         op_repr["neureka_device"] = self.soc.device
+        op_repr["neureka_weight_memory"] = self.weight_memory.name if self.use_weight_memory else None
+        op_repr["neureka_weight_memory_base"] = self.soc.weight_memory_base
 
     @staticmethod
     def _is_supported_conv_node(node: gs.Node) -> bool:

@@ -5,6 +5,7 @@
 from deeploy import NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import uint32_t
 from deeploy.targets.pulp.neureka.hardware import NeurekaVersion
+from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import in_weight_memory
 from deeploy.targets.pulp.neureka.templates.conv_template import Neureka2DDWConvTemplate
 from deeploy.targets.pulp.neureka.tile_constraints.neureka_conv_tile_constraint import NeurekaConvTileConstraint, \
     NeurekaRQSConvTileConstraint, PerTileReplacements
@@ -126,7 +127,7 @@ class NeurekaDWConv2DTileConstraint(NeurekaConvTileConstraint):
                                          (weight_shape[0], 1, weight_shape[-2], weight_shape[-1]))
             rep.append('weight_addr_offset', uint32_t, calculate_flat_offset_in_bytes(weight_cube, weight_buffer))
 
-        if not (hasattr(weight_buffer, "_memoryLevel") and weight_buffer._memoryLevel == "WeightMemory_SRAM"):
+        if not in_weight_memory(weight_buffer, op_repr):
             input_weight_base_offsets, output_weight_base_offsets = cls.extract_base_addr(
                 tiling_solution, target_mem_level, op_repr, ['weight'])
             input_base_offsets.update(input_weight_base_offsets)

@@ -24,8 +24,7 @@ from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
     MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulp.cluster.engine import PULPClusterEngine
-from deeploy.targets.pulp.neureka.optimization_passes.memory_level_annotation_passes import \
-    AnnotateNeurekaWeightMemoryLevel
+from deeploy.targets.pulp.neureka.engine import NeurekaEngine
 from deeploy.tiling import TilerDeployerWrapper
 
 
@@ -55,9 +54,8 @@ def _filter_schedule(schedule: list[list[gs.Node]],
     return filtered_schedule
 
 
-def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_target_memory_level: MemoryLevel,
-                   default_io_memory_level: MemoryLevel, verbose: CodeGenVerbosity,
-                   args: argparse.Namespace) -> tuple[NetworkDeployer, bool]:
+def setup_deployer(graph: gs.Graph, memory_levels: list[MemoryLevel], default_target_memory_level: MemoryLevel,
+                   verbose: CodeGenVerbosity, args: argparse.Namespace) -> tuple[NetworkDeployer, bool]:
 
     input_types = {}
     input_offsets = {}
@@ -73,12 +71,19 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
 
     platform, sign_prop = map_platform(args.platform)
 
-    if args.enable_strides:
-        platform.engines[0].enable_strides = True
-
     clusters = [engine for engine in platform.engines if isinstance(engine, PULPClusterEngine)]
     for cluster in clusters:
         cluster.n_cores = args.cores
+
+    neurekas = [engine for engine in platform.engines if isinstance(engine, NeurekaEngine)]
+    for neureka in neurekas:
+        neureka.enable_strides = args.enable_strides
+        neureka.use_weight_memory = args.neureka_wmem
+        memory_levels = memory_levels + neureka.memory_levels()
+
+    memory_hierarchy = MemoryHierarchy(memory_levels)
+    memory_hierarchy.set_default_memory_level(args.defaultMemLevel)
+    default_io_memory_level = memory_hierarchy.memory_levels[args.defaultMemLevel]
 
     for index, num in enumerate(test_inputs):
         original_dtype = test_input_original_dtypes[index] if index < len(test_input_original_dtypes) else None
@@ -100,12 +105,8 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
         AnnotateIOMemoryLevel(default_io_memory_level.name),
         AnnotateDefaultMemoryLevel(memory_hierarchy)
     ]
-
-    if args.neureka_wmem:
-        weight_memory_level = memory_hierarchy.memory_levels["WeightMemory_SRAM"]
-        memory_level_annotation_passes.append(
-            AnnotateNeurekaWeightMemoryLevel(neureka_engine_name = deployer.platform.engines[0].name,
-                                             weight_memory_level = weight_memory_level))
+    for neureka in neurekas:
+        memory_level_annotation_passes += neureka.memory_level_annotation_passes()
 
     # Make the deployer memory-level aware
     deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
@@ -256,16 +257,9 @@ if __name__ == '__main__':
     l1 = MemoryLevel(name = "L1", neighbour_names = ["L2"], size = args.l1)
     memory_levels = [l3, l2, l1]
 
-    if args.neureka_wmem:
-        memory_levels.append(MemoryLevel(name = "WeightMemory_SRAM", neighbour_names = [], size = 4 * 1024 * 1024))
-
-    memory_hierarchy = MemoryHierarchy(memory_levels)
-    memory_hierarchy.set_default_memory_level(args.defaultMemLevel)
-
     deployer, sign_prop = setup_deployer(graph,
-                                         memory_hierarchy,
+                                         memory_levels,
                                          default_target_memory_level = l1,
-                                         default_io_memory_level = memory_hierarchy.memory_levels[args.defaultMemLevel],
                                          verbose = verbosity_cfg,
                                          args = args)
 

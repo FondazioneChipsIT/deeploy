@@ -48,11 +48,22 @@ class NeurekaSoC:
         C expression that returns the device.
     init_code : str
         C code that initializes the device.
+    weight_memory_base : int
+        Address where Neureka's weight memory starts in the SoC.
+        Neureka takes weight addresses relative to it.
+    weight_memory_level : str
+        Name of the memory level of the weight memory part that
+        Deeploy places weights in.
+    weight_memory_size : int
+        Size of that part in bytes.
     """
 
     header: str
     device: str
     init_code: str
+    weight_memory_base: int
+    weight_memory_level: str
+    weight_memory_size: int
 
 
 NEUREKA = NeurekaVersion(output_subtile = 6,
@@ -60,11 +71,3 @@ NEUREKA = NeurekaVersion(output_subtile = 6,
                          cin_subtile_3x3 = 28,
                          cout_subtile = 32,
                          weight_bandwidth = 256)
-
-SIRACUSA_SOC = NeurekaSoC(header = "neureka_siracusa_bsp.h",
-                          device = "neureka_siracusa_get_dev()",
-                          init_code = r"""
-neureka_siracusa_conf_t conf = {.max_stall = 8};
-neureka_nnx_init(neureka_siracusa_get_dev(), &conf);
-// neureka_gvsoc_log_activate(neureka_siracusa_get_dev(), NEUREKA_GVSOC_LOG_LEVEL_ALL, NEUREKA_GVSOC_LOG_FORMAT_HEXADECIMAL);
-""")
