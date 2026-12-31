@@ -44,6 +44,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - Remove dead and duplicate code in PULP and the stdlib [#NNN](https://github.com/pulp-platform/Deeploy/pull/NNN)
 - REFACTOR: PULP family under `deeploy/targets/pulp` and `TargetLibraries/pulp` [#MMM](https://github.com/pulp-platform/Deeploy/pull/MMM)
 - REFACTOR: one binding factory for the PULP cluster [#PPP](https://github.com/pulp-platform/Deeploy/pull/PPP)
+- REFACTOR: PULP engines, and one Siracusa platform with an optional Neureka [#QQQ](https://github.com/pulp-platform/Deeploy/pull/QQQ)
 
 ### Added
 - tests for Regular and DW Conv2D with 3x3 kernel
@@ -90,6 +91,9 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - The `deeploy-core` wheel ships `stdlib_kernels/` as `deeploy.stdlib.kernels`, and its `CMakeLists.txt` builds without the repository's `cmake/` helpers.
 - `cluster_transformers` and `cluster_mapping` in `deeploy.targets.pulp.cluster.bindings` build the code transformations and the operator mapping of the PULP cluster from the SoC's two DMAs (L2–L1 and L3–L2). PULP-Open, GAP9 and Neureka build theirs with them.
 - GAP9 supports the operators that PULP-Open had and GAP9 lacked: BatchNormalization, ConvTranspose, GeluGrad, LayerNormalizationGrad, ReduceLogSumExp, integer MaxPool 1D and float Concat. ReduceMean, Slice, Pad 2D and requantized Conv 1D get tile constraints on GAP9, and SoftmaxGrad and ReduceSum real ones instead of `UntiledTileConstraint`. GAP9 tests cover each new operator but MaxPool 1D and Conv 1D, whose tests no PULP platform runs.
+- `PULPEngine` in `deeploy.targets.pulp.cluster.engine`, the base of a PULP platform's engines. Its hooks give `PULPDeployer` the engine's optimizer and lowering passes and its conv layouts, and its `annotate` hook adds the values that the engine's templates and tile constraints read to each node's operator representation. `PULPClusterEngine` and `NeurekaEngine` subclass it.
+- `deeploy.targets.pulp.siracusa`: `SiracusaPlatform` and `MemorySiracusaPlatform`, with an optional Neureka engine built by `siracusa_neureka`.
+- `NeurekaVersion` and `NeurekaSoC` in `deeploy.targets.pulp.neureka.hardware`: a Neureka version (subtile sizes and weight bandwidth) and Neureka's integration in a SoC (header, device, init code and weight memory). `NeurekaEngine` takes both. `neureka_mapping(l2_l1_dma, l3_l2_dma)` builds Neureka's operator mapping from the SoC's DMAs, as `cluster_mapping` does.
 
 ### Changed
 - Refactor the topology optimization pass `NeurekaReshapePointwiseConvolutionPass` and Neureka's Tile constraints
@@ -145,6 +149,10 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - **Breaking:** the PULP C libraries moved under `TargetLibraries/pulp`. The cluster kernels and headers are in `cluster`, and the SoC memory and DMA code (`dory_mem`, the MCHAN headers) in `soc`. `TargetLibraries/PULPOpen` and `TargetLibraries/GAP9` are `pulpopen` and `gap9`. GAP9 compiles only the cluster sources, no longer PULPOpen's copy of `utils.c`
 - **Breaking:** the PULP binding lists, tiling-ready bindings and mappers are local to `cluster_mapping` and no longer module-level names while `pulp_mapping` and `gap9_mapping` stay. The cluster closures (`fork_closure`, `tiling_call_closure` and the others) moved to `deeploy.targets.pulp.cluster.bindings`. To add an operator to PULP-Open and GAP9, add its bindings and mapper in `cluster_mapping`. the Part III lab and its patch do so.
 - GAP9's Pad uses PULP-Open's pad templates instead of Generic's, and GAP9's ReduceMean, Conv 1D, DW Conv 1D, Slice, Quant and Dequant no longer borrow PULP-Open's binding lists, whose transformers use Siracusa's DMAs
+- **Breaking:** Siracusa with Neureka is `SiracusaPlatform(neureka = siracusa_neureka())`, deployed by `PULPDeployer`, instead of `NeurekaPlatform` and `NeurekaDeployer`. `PULPDeployer` colors each node with its engine on every PULP platform and adds the passes of its engines. `PULPPlatform` and its memory classes stay in `pulpopen` as the bases of the platforms on the PULP SDK, without Siracusa's defaults.
+- `PULPClusterEngine` moved to `deeploy.targets.pulp.cluster.engine`. The platform gives it the SoC headers, and its `annotate` hook sets `n_cores`.
+- `PULPNCHWtoNHWCPass` takes each conv's layout from its engine (`PULPEngine.conv_layout`), on Neureka too, and the stem-conv rule requires its depthwise consumer to run on the same engine. On Siracusa with Neureka, convs on the cluster now get the cluster's pointwise and stem rules, and a float depthwise conv on the cluster gets the generic layout, as on Siracusa.
+- Neureka's weight memory comes from the SoC. `NeurekaSoC` gives its base address, level and size, and `NeurekaEngine(use_weight_memory = True)` adds the level and its annotation pass. The test harness's `--neureka-wmem` only selects it. The Neureka templates and tile constraints take the level's name and the base address from the engine instead of the literals `WeightMemory_SRAM` and `0x10400000`.
 
 ### Fixed
 - Reject non-finite outputs in the PULPOpen/Siracusa floating-point test comparison.
@@ -202,6 +210,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - The debugging guide points to `fork_transformer` in `bindings.py`, where it is defined, instead of `platform.py`.
 - The Part III cycle tables match the clang 20 toolchain. They were measured with clang 15, which left the kernel loops with a software counter and extra branches; clang 20 makes them hardware loops, so every step is 8 to 24% faster.
 - GAP9's MCHAN DMA names its transfer size `transfer_size`. As `size`, it clashed with a kernel's hoisted `<tensor>_size`, so tiled Pad 2D failed to generate.
+- The Neureka conv template's `weights_stride` initializer, which worked only by field order.
 
 ### Removed
 - removed experimental `enable3x3` flag, from Neureka Engine. Now, 3x3 mode is enabled by default.
@@ -219,6 +228,12 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - `GAP9Deployer.__init__`, which only set three transformer attributes that nothing reads
 - `pulpopen/bindings.py`, `pulpopen/tiler.py`, `gap9/bindings.py` and `gap9/tiler.py`.
 - The PULP DMA slice: its template, bindings and mapper, `PULPDMASliceChecker` (a copy of `PassThroughTypeChecker`), `soc/data_types.py` (`DMA_copy`, `PULPStructDataTypes`) and `testSlice_PULP.py`. Its template called `dory_dma_memcpy_async`, which Siracusa lost in #105, and its consumers never waited for its transfer
+- `GAP9Deployer`, a copy of `PULPDeployer`, and the unused `_l3_const_buffer`, `_new_ext_name` and `ext_name_count` of `PULPDeployer`
+- `NeurekaDeployer` and `neureka_optimizer`; the Neureka engine gives its passes to `PULPDeployer`
+- `NeurekaPlatform`, `MemoryNeurekaPlatform`, `MemoryNeurekaPlatformWrapper` and `NeurekaConstantBuffer`, and the wrapper's `get_target_memory_level` override, which never ran
+- `GAP9ClusterEngine`; GAP9 uses `PULPClusterEngine`
+- `neureka/tiler.py`, replaced by `neureka_mapping`
+- `PULPNCHWtoNHWCPwConvPass`, `PULPNCHWtoNHWCDwConvPass`, `NeurekaNCHWtoNHWCPass` and `NeurekaNCHWtoNHWCDwConvPass`; `PULPNCHWtoNHWCPass` applies their rules by engine
 
 ## Release v0.2.1 (2026-02-05) [#158](https://github.com/pulp-platform/Deeploy/pull/158)
 

@@ -74,6 +74,7 @@ deeploy
 			├── gap9
 			├── neureka
 			├── pulpopen
+			├── siracusa
 			└── soc
 		├── snitch
 		├── softhier
@@ -81,7 +82,7 @@ deeploy
 		└── xheep
 ```
 
-The `pulp` folder groups the PULP family. `cluster` holds the parts that run on the PULP cluster (parsers, layers, type checkers, templates, tile constraints, passes and the binding factory), and `soc` the parts of the SoC around it (DMA, buffers and memory templates). `pulpopen` and `gap9` are platforms built from them, and `neureka` adds the Neureka accelerator to Siracusa.
+The `pulp` folder groups the PULP family. `cluster` holds the parts that run on the PULP cluster (parsers, layers, type checkers, templates, tile constraints, passes, the binding factory and the cluster engine), and `soc` the parts of the SoC around it (DMA, buffers and memory templates). `pulpopen` holds what the PULP platforms share: the deployer and the platform bases for SoCs on the PULP SDK. `siracusa` and `gap9` are platforms built from them. `neureka` is the Neureka accelerator, an engine that a platform adds next to the cluster; Siracusa takes it as an option.
 
 Each of these target folders is internally structured as follows:
 
