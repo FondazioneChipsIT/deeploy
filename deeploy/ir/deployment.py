@@ -151,7 +151,8 @@ class NetworkContainer():
                  input_types: dict[str, type[Pointer]],
                  scheduler: Callable[[gs.Graph], Schedule] = lambda graph: list(graph.nodes),
                  name: str = 'DeeployNetwork',
-                 deeploy_state_dir: str = "DeeployState"):
+                 deeploy_state_dir: str = "DeeployState",
+                 input_offsets: dict[str, int] | None = None):
         """Initializes a new NetworkContainer and its NetworkContext
 
         Parameters
@@ -169,6 +170,9 @@ class NetworkContainer():
             Prefix to use in deployment to uniquify tensor names
         deeploy_state_dir : str
             Path to a directory to dump intermediate outputs
+        input_offsets : dict[str, int] | None
+            Offset of each global network input; an input with
+            offset 0 is signed. Defaults to 0 for every input.
 
 
         """
@@ -182,6 +186,9 @@ class NetworkContainer():
                 self.ctxt.hoist_constant(x.attrs['value'], x.outputs[0].name, None)
 
         self.input_types = input_types
+        if not input_offsets:
+            input_offsets = {key: 0 for key in input_types.keys()}
+        self.input_offsets = input_offsets
         self.name = name
 
         self.ctxt = NetworkContext(variable_buffer = self.platform.variable_buffer_cls,
@@ -213,6 +220,8 @@ class NetworkContainer():
             # a no-op Reshape view) must never be deallocated, or the free would
             # lead to overwrite the still-needed I/O memory.
             nb._live = True
+            nb._signed = (self.input_offsets[data_name] == 0)
+            nb.n_levels = (2**data_type.referenced_type.type_width)
 
             ctxt.add(nb, 'global')
             ctxt.annotate_type(data_name, data_type)
@@ -936,7 +945,8 @@ class NetworkDeployer(NetworkContainer):
                  scheduler: Callable[[gs.Graph], Schedule] = lambda graph: list(graph.nodes),
                  name: str = 'DeeployNetwork',
                  default_channels_first: bool = True,
-                 deeploy_state_dir: str = "DeeployState"):
+                 deeploy_state_dir: str = "DeeployState",
+                 input_offsets: dict[str, int] | None = None):
         """Initialize a new NetworkDeployer
 
         Parameters
@@ -962,6 +972,9 @@ class NetworkDeployer(NetworkContainer):
             HxWxC, i.e. channels are last
         deeploy_state_dir : str
             Directory where intermediate states are saved
+        input_offsets : dict[str, int] | None
+            Offset of each global network input; an input with
+            offset 0 is signed. Defaults to 0 for every input.
 
 
         """
@@ -970,7 +983,8 @@ class NetworkDeployer(NetworkContainer):
                          input_types,
                          scheduler,
                          name,
-                         deeploy_state_dir = deeploy_state_dir)
+                         deeploy_state_dir = deeploy_state_dir,
+                         input_offsets = input_offsets)
 
         self.lowering_optimizer = copy.copy(lowering_optimizer)
         self.lowering_optimizer.passes = list(lowering_optimizer.passes)
@@ -1274,13 +1288,17 @@ class NetworkDeployer(NetworkContainer):
         self.prepared = True
 
     def _print_input_output_summary(self):
-        log.info("Input:")
+        log.info('Input:')
         for buf in self.inputs():
-            log.info(f" - '{buf.name}': Type: {buf._type.referenced_type.type_name}")
+            log.info(
+                f" - '{buf.name}': Type: {buf._type.referenced_type.type_name}, nLevels: {buf.n_levels}, Signed: {buf._signed}, Offset: {self.input_offsets[buf.name]}"
+            )
 
         log.info('Output:')
         for buf in self.outputs():
-            log.info(f" - '{buf.name}': Type: {buf._type.referenced_type.type_name}")
+            log.info(
+                f" - '{buf.name}': Type: {buf._type.referenced_type.type_name}, nLevels: {buf.n_levels}, Signed: {buf._signed}"
+            )
 
     def _print_memory_summary(self):
         log.info("")

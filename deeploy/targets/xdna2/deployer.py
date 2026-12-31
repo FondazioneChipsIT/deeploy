@@ -27,13 +27,13 @@ from aie.dialects import aie as aie_d
 from aie.dialects import aiex as aiex_d
 from aie.extras.context import mlir_mod_ctx
 
-from deeploy import DeploymentPlatform, SignPropDeployer, TopologyOptimizer
+from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.targets.xdna2.mlir import MLIRCodeTransformation, MLIRExecutionBlock, MLIRNodeTemplate
 
 
-class XDNA2Deployer(SignPropDeployer):
+class XDNA2Deployer(NetworkDeployer):
     """Deployer for the XDNA2 (AIE2p) platform.
 
     Generates an mlir-aie MLIR module via two-phase code transformation:
@@ -67,7 +67,7 @@ class XDNA2Deployer(SignPropDeployer):
             name,
             default_channels_first = default_channels_first,
             deeploy_state_dir = deeploy_state_dir,
-            input_offsets = input_offsets if input_offsets is not None else {},
+            input_offsets = input_offsets,
         )
 
     # ------------------------------------------------------------------

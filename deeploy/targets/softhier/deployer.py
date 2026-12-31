@@ -6,11 +6,11 @@ from collections.abc import Callable
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, SignPropDeployer, TopologyOptimizer
+from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
 
 
-class SoftHierDeployer(SignPropDeployer):
+class SoftHierDeployer(NetworkDeployer):
 
     def __init__(self,
                  graph: gs.Graph,
@@ -21,10 +21,8 @@ class SoftHierDeployer(SignPropDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first: bool = True,
                  deeploy_state_dir: str = "DeeployState",
-                 input_offsets: dict[str, int] = {}):
+                 input_offsets: dict[str, int] | None = None):
         super().__init__(graph, deployment_platform, input_types, lowering_optimizer, scheduler, name,
-                         default_channels_first, deeploy_state_dir)
-
-        self.input_offsets = input_offsets
+                         default_channels_first, deeploy_state_dir, input_offsets)
 
         self.lowering_optimizer.passes += []

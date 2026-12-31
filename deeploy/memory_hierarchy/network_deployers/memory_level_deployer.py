@@ -16,7 +16,6 @@ from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel
 from deeploy.memory_hierarchy.optimization_passes.memory_level_annotation_passes import AnnotateDefaultMemoryLevel
 from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
-from deeploy.network_deployers.sign_prop_deployer import SignPropDeployer
 
 
 class MemoryPlatform(DeploymentPlatform):
@@ -101,50 +100,7 @@ class MemoryLevelAwareDeployer(NetworkDeployer, MemorySummaryMixin):
                  name: str = 'DeeployNetwork',
                  default_channels_first: bool = True,
                  deeploy_state_dir: str = "DeeployState",
-                 memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None):
-        super().__init__(graph, deployment_platform, input_types, lowering_optimizer, scheduler, name,
-                         default_channels_first, deeploy_state_dir)
-        if not memory_level_annotation_passes:
-            memory_level_annotation_passes = [AnnotateDefaultMemoryLevel(self.platform.memory_hierarchy)]
-        self.memory_level_annotation_optimizer = NetworkOptimizer(memory_level_annotation_passes)
-
-    def get_target_memory_level_mapping(self) -> TargetMemoryLevelMapping:
-        assert isinstance(self.platform, (MemoryPlatform, MemoryPlatformWrapper)), \
-            f"Platform should be a MemoryPlatform or MemoryPlatformWrapper! Got {type(self.platform).__name__}"
-        return TargetMemoryLevelMapping(self.graph, self.platform, self.ctxt)
-
-    def bind(self):
-        log.info("- Perform Memory Level Annotation")
-        # LMACAN: Annotate before bind because during binding (specifically alignToContext) templates
-        #         may expect the memoryLevel annotation already.
-        self.ctxt, self.graph = self.memory_level_annotation_optimizer.optimize(self.ctxt, self.graph)
-
-        ret = super().bind()
-        if not ret:
-            return False
-
-        # SCHEREMO: There might be hoisting; reassign memoryLevel preferences
-        self.ctxt, self.graph = self.memory_level_annotation_optimizer.optimize(self.ctxt, self.graph)
-
-        return ret
-
-    def code_transform(self, verbose: CodeGenVerbosity = NO_VERBOSITY):
-        self.ctxt, self.graph = self.memory_level_annotation_optimizer.optimize(self.ctxt, self.graph)
-        super().code_transform(verbose)
-
-
-class MemoryLevelAwareSignPropDeployer(SignPropDeployer, MemorySummaryMixin):
-
-    def __init__(self,
-                 graph: gs.Graph,
-                 deployment_platform: MemoryPlatform | MemoryPlatformWrapper,
-                 input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer,
-                 scheduler: Callable = lambda x: x,
-                 name: str = 'DeeployNetwork',
-                 default_channels_first: bool = True,
-                 deeploy_state_dir: str = "DeeployState",
-                 input_offsets: dict[str, int] = {},
+                 input_offsets: dict[str, int] | None = None,
                  memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None):
         super().__init__(graph, deployment_platform, input_types, lowering_optimizer, scheduler, name,
                          default_channels_first, deeploy_state_dir, input_offsets)

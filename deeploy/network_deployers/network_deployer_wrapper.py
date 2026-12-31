@@ -4,7 +4,7 @@
 
 import onnx_graphsurgeon as gs
 
-from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity, NetworkContext
+from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity
 from deeploy.ir.deployment import DeploymentEngine, NetworkDeployer
 
 
@@ -45,10 +45,6 @@ class NetworkDeployerWrapper(NetworkDeployer):
     """ Extension augmented methods
     Extensions augment methods and to preserve these augmentations, we have to call the innerObjects method instead of just using the inherited one.
     """
-
-    # SignPropDeployer augment
-    def _create_io_bindings(self, ctxt: NetworkContext, graph: gs.Graph):
-        return self._innerObject._create_io_bindings(ctxt, graph)
 
     # MemoryAwareDeployer, TilerAwareDeployer, and PULPDeployer augments
     def bind(self) -> bool:

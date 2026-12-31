@@ -6,11 +6,11 @@ from collections.abc import Callable
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, SignPropDeployer, TopologyOptimizer
+from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
 
 
-class ChimeraDeployer(SignPropDeployer):
+class ChimeraDeployer(NetworkDeployer):
 
     def __init__(self,
                  graph: gs.Graph,
@@ -21,7 +21,7 @@ class ChimeraDeployer(SignPropDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets = {}):
+                 input_offsets: dict[str, int] | None = None):
         super().__init__(graph,
                          deployment_platform,
                          input_types,

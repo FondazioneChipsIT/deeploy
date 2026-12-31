@@ -7,8 +7,7 @@ from collections.abc import Callable
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDeployer, TopologyOptimizer, \
-    VariableBuffer
+from deeploy import ConstantBuffer, DeploymentPlatform, NetworkDeployer, NodeTemplate, TopologyOptimizer, VariableBuffer
 from deeploy.data_types import Pointer
 from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, TransposeConstOptPass, \
     TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
@@ -25,7 +24,7 @@ load_file_to_ram(${locPtr}, "${extName}.hex");
 """)
 
 
-class PULPDeployer(SignPropDeployer):
+class PULPDeployer(NetworkDeployer):
 
     def __init__(self,
                  graph: gs.Graph,
@@ -36,7 +35,7 @@ class PULPDeployer(SignPropDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets = {}):
+                 input_offsets: dict[str, int] | None = None):
         super().__init__(graph,
                          deployment_platform,
                          input_types,

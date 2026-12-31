@@ -6,13 +6,13 @@ from collections.abc import Callable
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, SignPropDeployer, TopologyOptimizer
+from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
 from deeploy.stdlib.passes import DebugPrintMergePass, NCHWtoNHWCPass, RemoveGlobalOutputReshapePass, \
     TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass
 
 
-class XHeepDeployer(SignPropDeployer):
+class XHeepDeployer(NetworkDeployer):
 
     def __init__(self,
                  graph: gs.Graph,
@@ -23,7 +23,7 @@ class XHeepDeployer(SignPropDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets: dict[str, int] = {}):
+                 input_offsets: dict[str, int] | None = None):
 
         super().__init__(graph,
                          deployment_platform,
@@ -32,9 +32,8 @@ class XHeepDeployer(SignPropDeployer):
                          scheduler,
                          name,
                          default_channels_first = default_channels_first,
-                         deeploy_state_dir = deeploy_state_dir)
-
-        self.input_offsets = input_offsets
+                         deeploy_state_dir = deeploy_state_dir,
+                         input_offsets = input_offsets)
 
         self.lowering_optimizer.passes += [
             TransposeMatmulInputsPass(),

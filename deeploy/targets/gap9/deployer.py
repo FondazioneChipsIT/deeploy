@@ -13,8 +13,7 @@ from collections.abc import Callable
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NodeTemplate, SignPropDeployer, TopologyOptimizer, \
-    VariableBuffer
+from deeploy import ConstantBuffer, DeploymentPlatform, NetworkDeployer, NodeTemplate, TopologyOptimizer, VariableBuffer
 from deeploy.data_types import Pointer
 from deeploy.targets.gap9.bindings import gap9_cluster_transformer, gap9_simple_transformer, gap9_transformer
 from deeploy.targets.pulpopen.deployer import PULPDeployer
@@ -51,7 +50,7 @@ class GAP9Deployer(PULPDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets = {}):
+                 input_offsets: dict[str, int] | None = None):
         super().__init__(graph,
                          deployment_platform,
                          input_types,
@@ -68,7 +67,7 @@ class GAP9Deployer(PULPDeployer):
         self.simple_transformer = gap9_simple_transformer
 
     def generate_buffer_allocation_code(self) -> str:
-        ret_str = SignPropDeployer.generate_buffer_allocation_code(self)
+        ret_str = NetworkDeployer.generate_buffer_allocation_code(self)
 
         l3_file_str = ""
         global_const_buffers = [

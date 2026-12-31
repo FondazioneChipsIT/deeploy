@@ -12,7 +12,6 @@ from deeploy.ir.deployment import DeploymentEngine, DeploymentPlatform, Deployme
 from deeploy.ir.nodes import NodeBinding, NodeMapper, NodeParser, NodeTypeChecker, ONNXLayer
 from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizationPass, TopologyOptimizer
 from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
-from deeploy.network_deployers.sign_prop_deployer import SignPropDeployer
 from deeploy.type_checkers.sign_prop_type_checker import SignPropTypeChecker
 
 __all__ = [
@@ -47,7 +46,6 @@ __all__ = [
     "OperatorRepresentation",
     "Schedule",
     "Shape",
-    "SignPropDeployer",
     "SignPropTypeChecker",
     "StructBuffer",
     "SubGraph",

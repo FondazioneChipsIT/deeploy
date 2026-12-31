@@ -25,7 +25,7 @@ class NeurekaDeployer(PULPDeployer):
                  name: str = 'DeeployNetwork',
                  default_channels_first = False,
                  deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets = {}):
+                 input_offsets: dict[str, int] | None = None):
         super().__init__(graph, deployment_platform, input_types, lowering_optimizer, scheduler, name,
                          default_channels_first, deeploy_state_dir, input_offsets)
 

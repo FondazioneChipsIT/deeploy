@@ -13,8 +13,7 @@ from test_utils.testRunner import TestGeneratorArgumentParser, get_paths
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import StructBuffer, VariableBuffer
-from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel, \
-    MemoryLevelAwareSignPropDeployer
+from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel, MemoryLevelAwareDeployer
 from deeploy.stdlib.passes import NCHWtoNHWCPass, TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass
 from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_mapping, cmsis_optimizer
 from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping, generic_optimizer
@@ -80,14 +79,14 @@ if __name__ == '__main__':
         mock_platform = CMSISPlatform(engines = [mock_engine])
         mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
 
-        mock_deployer = MemoryLevelAwareSignPropDeployer(mock_graph,
-                                                         mock_platform,
-                                                         input_types,
-                                                         cmsis_optimizer,
-                                                         default_scheduler,
-                                                         name = "DeeployNetwork",
-                                                         deeploy_state_dir = _deeploy_state_dir,
-                                                         default_channels_first = False)
+        mock_deployer = MemoryLevelAwareDeployer(mock_graph,
+                                                 mock_platform,
+                                                 input_types,
+                                                 cmsis_optimizer,
+                                                 default_scheduler,
+                                                 name = "DeeployNetwork",
+                                                 deeploy_state_dir = _deeploy_state_dir,
+                                                 default_channels_first = False)
 
         # # Manually add the necessary optimization passes to parse WaveFormer
         mock_deployer.lowering_optimizer.passes += [
@@ -103,14 +102,14 @@ if __name__ == '__main__':
         mock_platform = MemPoolPlatform(engines = [mock_engine])
         mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
 
-        mock_deployer = MemoryLevelAwareSignPropDeployer(mock_graph,
-                                                         mock_platform,
-                                                         input_types,
-                                                         mempool_optimizer,
-                                                         default_scheduler,
-                                                         name = "DeeployNetwork",
-                                                         deeploy_state_dir = _deeploy_state_dir,
-                                                         default_channels_first = True)
+        mock_deployer = MemoryLevelAwareDeployer(mock_graph,
+                                                 mock_platform,
+                                                 input_types,
+                                                 mempool_optimizer,
+                                                 default_scheduler,
+                                                 name = "DeeployNetwork",
+                                                 deeploy_state_dir = _deeploy_state_dir,
+                                                 default_channels_first = True)
 
     elif args.platform == "Generic":
 
@@ -118,14 +117,14 @@ if __name__ == '__main__':
         mock_platform = GenericPlatform(engines = [mock_engine])
         mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
 
-        mock_deployer = MemoryLevelAwareSignPropDeployer(mock_graph,
-                                                         mock_platform,
-                                                         input_types,
-                                                         generic_optimizer,
-                                                         default_scheduler,
-                                                         name = "DeeployNetworkMock",
-                                                         deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
-                                                         default_channels_first = True)
+        mock_deployer = MemoryLevelAwareDeployer(mock_graph,
+                                                 mock_platform,
+                                                 input_types,
+                                                 generic_optimizer,
+                                                 default_scheduler,
+                                                 name = "DeeployNetworkMock",
+                                                 deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
+                                                 default_channels_first = True)
 
     elif args.platform == "Siracusa":
 
@@ -133,14 +132,14 @@ if __name__ == '__main__':
         mock_platform = PULPPlatform(engines = [mock_engine])
         mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
 
-        mock_deployer = MemoryLevelAwareSignPropDeployer(mock_graph,
-                                                         mock_platform,
-                                                         input_types,
-                                                         pulp_optimizer,
-                                                         default_scheduler,
-                                                         name = "DeeployNetworkMock",
-                                                         deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
-                                                         default_channels_first = False)
+        mock_deployer = MemoryLevelAwareDeployer(mock_graph,
+                                                 mock_platform,
+                                                 input_types,
+                                                 pulp_optimizer,
+                                                 default_scheduler,
+                                                 name = "DeeployNetworkMock",
+                                                 deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
+                                                 default_channels_first = False)
 
         # Manually add the necessary optimization pass to parse WaveFormer
         mock_deployer.lowering_optimizer.passes += [
