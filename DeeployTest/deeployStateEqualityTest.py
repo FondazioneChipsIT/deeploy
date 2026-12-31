@@ -9,7 +9,7 @@ import os
 import numpy as np
 import onnx
 import onnx_graphsurgeon as gs
-from test_utils.platform_mapping import map_deployer, map_platform, setup_memory_platform
+from test_utils.platform_mapping import map_deployer, map_platform
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import BACKEND_POST_BINDING_FILENAME, MIDDLEWARE_PRE_LOWERING_FILENAME, NetworkContext, StructBuffer, \
@@ -74,7 +74,7 @@ if __name__ == '__main__':
     memory_hierarchy = MemoryHierarchy([l3, l2, l1])
     memory_hierarchy.set_default_memory_level("L3")
 
-    deployer.platform = setup_memory_platform(deployer.platform, memory_hierarchy, default_target_memory_level = l1)
+    deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level = l1)
     deployer = MemoryDeployerWrapper(deployer)
 
     deployer.generate_function()

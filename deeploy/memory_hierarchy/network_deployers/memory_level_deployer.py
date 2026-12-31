@@ -8,47 +8,17 @@ from types import MappingProxyType
 import onnx_graphsurgeon as gs
 
 from deeploy.data_types.abstract import Pointer
-from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity, ConstantBuffer, NetworkContext, Schedule, StructBuffer, \
-    TransientBuffer, VariableBuffer
-from deeploy.ir.deployment import DeploymentEngine, DeploymentPlatform, DeploymentPlatformWrapper, NetworkDeployer
+from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity, ConstantBuffer, NetworkContext, Schedule
+from deeploy.ir.deployment import DeploymentPlatform, NetworkDeployer
 from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizer
 from deeploy.logging import DEFAULT_LOGGER as log
-from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel
 from deeploy.memory_hierarchy.optimization_passes.memory_level_annotation_passes import AnnotateDefaultMemoryLevel
 from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
 
 
-class MemoryPlatform(DeploymentPlatform):
-
-    def __init__(self, memory_hierarchy: MemoryHierarchy, default_target_memory_level: MemoryLevel,
-                 engines: list[DeploymentEngine], variable_buffer: type[VariableBuffer],
-                 constant_buffer: type[ConstantBuffer], struct_buffer: type[StructBuffer],
-                 transient_buffer: type[TransientBuffer]) -> None:
-        super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
-        self.memory_hierarchy = memory_hierarchy
-        self.default_target_memory_level = default_target_memory_level
-
-    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
-        _, _, _ = node, tensor_name, ctxt
-        return self.default_target_memory_level.name
-
-
-class MemoryPlatformWrapper(DeploymentPlatformWrapper):
-
-    def __init__(self, platform: DeploymentPlatform, memory_hierarchy: MemoryHierarchy,
-                 default_target_memory_level: MemoryLevel):
-        super().__init__(platform)
-        self.memory_hierarchy = memory_hierarchy
-        self.default_target_memory_level = default_target_memory_level
-
-    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
-        _, _, _ = node, tensor_name, ctxt
-        return self.default_target_memory_level.name
-
-
 class TargetMemoryLevelMapping:
 
-    def __init__(self, graph: gs.Graph, platform: MemoryPlatform | MemoryPlatformWrapper, ctxt: NetworkContext) -> None:
+    def __init__(self, graph: gs.Graph, platform: DeploymentPlatform, ctxt: NetworkContext) -> None:
         mapping: dict[tuple[str, str], str] = {}
         for node in graph.nodes:
             for tensor in node.inputs + node.outputs:
@@ -93,7 +63,7 @@ class MemoryLevelAwareDeployer(NetworkDeployer, MemorySummaryMixin):
 
     def __init__(self,
                  graph: gs.Graph,
-                 deployment_platform: MemoryPlatform | MemoryPlatformWrapper,
+                 deployment_platform: DeploymentPlatform,
                  input_types: dict[str, type[Pointer]],
                  lowering_optimizer: TopologyOptimizer,
                  scheduler: Callable[[gs.Graph], Schedule] = lambda graph: list(graph.nodes),
@@ -109,8 +79,7 @@ class MemoryLevelAwareDeployer(NetworkDeployer, MemorySummaryMixin):
         self.memory_level_annotation_optimizer = NetworkOptimizer(memory_level_annotation_passes)
 
     def get_target_memory_level_mapping(self) -> TargetMemoryLevelMapping:
-        assert isinstance(self.platform, (MemoryPlatform, MemoryPlatformWrapper)), \
-            f"Platform should be a MemoryPlatform or MemoryPlatformWrapper! Got {type(self.platform).__name__}"
+        assert self.platform.memory_hierarchy is not None, "Platform should have a memory hierarchy!"
         return TargetMemoryLevelMapping(self.graph, self.platform, self.ctxt)
 
     def bind(self):
@@ -139,15 +108,13 @@ class MemoryDeployerWrapper(NetworkDeployerWrapper, MemorySummaryMixin):
                  deployer: NetworkDeployer,
                  memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None):
         super().__init__(deployer)
-        assert isinstance(deployer.platform, (MemoryPlatform, MemoryPlatformWrapper)), \
-            f"Platform should be a MemoryPlatform or MemoryPlatformWrapper! Got {type(deployer.platform).__name__}"
+        assert deployer.platform.memory_hierarchy is not None, "Platform should have a memory hierarchy!"
         if not memory_level_annotation_passes:
             memory_level_annotation_passes = [AnnotateDefaultMemoryLevel(self.platform.memory_hierarchy)]
         self.memory_level_annotation_optimizer = NetworkOptimizer(memory_level_annotation_passes)
 
     def get_target_memory_level_mapping(self) -> TargetMemoryLevelMapping:
-        assert isinstance(self.platform, (MemoryPlatform, MemoryPlatformWrapper)), \
-            f"Platform should be a MemoryPlatform or MemoryPlatformWrapper! Got {type(self.platform).__name__}"
+        assert self.platform.memory_hierarchy is not None, "Platform should have a memory hierarchy!"
         return TargetMemoryLevelMapping(self.graph, self.platform, self.ctxt)
 
     def bind(self):

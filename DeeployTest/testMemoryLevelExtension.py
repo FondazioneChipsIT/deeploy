@@ -8,7 +8,7 @@ import os
 import numpy as np
 import onnx
 import onnx_graphsurgeon as gs
-from test_utils.platform_mapping import default_scheduler, map_deployer, map_platform, setup_memory_platform
+from test_utils.platform_mapping import default_scheduler, map_deployer, map_platform
 from test_utils.testRunner import TestGeneratorArgumentParser, get_paths
 from test_utils.type_mapping import infer_type_and_offset
 
@@ -77,7 +77,7 @@ if __name__ == '__main__':
 
         mock_engine = CMSISEngine("MockCmsis", mapping = copy.copy(cmsis_mapping))
         mock_platform = CMSISPlatform(engines = [mock_engine])
-        mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
+        mock_platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
 
         mock_deployer = MemoryLevelAwareDeployer(mock_graph,
                                                  mock_platform,
@@ -100,7 +100,7 @@ if __name__ == '__main__':
 
         mock_engine = MemPoolEngine("MockMemPool", mapping = copy.copy(mempool_mapping))
         mock_platform = MemPoolPlatform(engines = [mock_engine])
-        mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
+        mock_platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
 
         mock_deployer = MemoryLevelAwareDeployer(mock_graph,
                                                  mock_platform,
@@ -115,7 +115,7 @@ if __name__ == '__main__':
 
         mock_engine = GenericEngine("MockGeneric", mapping = copy.copy(generic_mapping))
         mock_platform = GenericPlatform(engines = [mock_engine])
-        mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
+        mock_platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
 
         mock_deployer = MemoryLevelAwareDeployer(mock_graph,
                                                  mock_platform,
@@ -130,7 +130,7 @@ if __name__ == '__main__':
 
         mock_engine = PULPClusterEngine("MockPulpCluster", mapping = copy.copy(pulp_mapping))
         mock_platform = PULPPlatform(engines = [mock_engine])
-        mock_platform = setup_memory_platform(mock_platform, memory_hierarchy, default_target_memory_level)
+        mock_platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
 
         mock_deployer = MemoryLevelAwareDeployer(mock_graph,
                                                  mock_platform,
@@ -153,7 +153,7 @@ if __name__ == '__main__':
         raise RuntimeError(f"Deployment platform {args.platform} is not implemented")
 
     # Make the deployer memory-level aware
-    deployer.platform = setup_memory_platform(deployer.platform, memory_hierarchy, default_target_memory_level)
+    deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
     deployer = MemoryDeployerWrapper(deployer)
 
     # Run the middleware and backend

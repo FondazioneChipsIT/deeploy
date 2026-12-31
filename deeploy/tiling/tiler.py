@@ -27,7 +27,7 @@ from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.logging import SUCCESS_MARK
 from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel
 from deeploy.memory_hierarchy.network_deployers.memory_level_deployer import MemoryDeployerWrapper, \
-    MemoryLevelAwareDeployer, MemoryPlatform, MemoryPlatformWrapper, TargetMemoryLevelMapping
+    MemoryLevelAwareDeployer, TargetMemoryLevelMapping
 from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
 from deeploy.tiling.constraints.base import TileConstraint
 from deeploy.tiling.constraints.flows import GraphMemoryConstraintFlow, TensorMemLevelTuple, \
@@ -1779,7 +1779,7 @@ class TilerDeployerWrapper(NetworkDeployerWrapper):
     Raises
     ------
     AssertionError
-        If the platform is not a MemoryPlatform or MemoryPlatformWrapper.
+        If the platform has no memory hierarchy.
 
     Notes
     -----
@@ -1806,8 +1806,7 @@ class TilerDeployerWrapper(NetworkDeployerWrapper):
             Optional working directory for temporary files. Defaults to None.
         """
         super().__init__(deployer)
-        assert isinstance(self.platform, (MemoryPlatform, MemoryPlatformWrapper)), \
-            f"Platform should be a MemoryPlatform or MemoryPlatformWrapper! Got {type(self.platform).__name__}"
+        assert self.platform.memory_hierarchy is not None, "Platform should have a memory hierarchy!"
         self.tiler = tiler_cls(self.platform.memory_hierarchy, test_name = test_name, work_dir = work_dir)
 
     @property

@@ -13,7 +13,7 @@ from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy.codegen import PrintInputGeneration, PrintOutputGeneration
 from deeploy.memory_hierarchy import MemoryAwarePrintInputGeneration, MemoryAwarePrintOutputGeneration, \
-    MemoryHierarchy, MemoryLevel, MemoryPlatform
+    MemoryHierarchy, MemoryLevel
 
 if __name__ == "__main__":
 
@@ -52,7 +52,7 @@ if __name__ == "__main__":
         for mapping in engine.mapping:
             for map in engine.mapping[mapping].maps:
                 for binding in map.bindings:
-                    if isinstance(platform, MemoryPlatform):
+                    if platform.memory_hierarchy is not None:
                         binding.code_transformer.passes += [
                             MemoryAwarePrintInputGeneration(default_target_memory_level),
                             MemoryAwarePrintOutputGeneration(default_target_memory_level),

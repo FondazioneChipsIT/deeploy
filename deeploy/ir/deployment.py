@@ -11,7 +11,7 @@ import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from functools import reduce
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import onnx
@@ -29,6 +29,9 @@ from deeploy.ir.nodes import ONNXLayer
 from deeploy.ir.optimizers import TopologyOptimizer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.logging import SUCCESS_MARK
+
+if TYPE_CHECKING:
+    from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel
 
 
 class DeploymentEngine():
@@ -115,6 +118,46 @@ class DeploymentPlatform():
         self.constant_buffer_cls = constant_buffer
         self.struct_buffer_cls = struct_buffer
         self.transient_buffer_cls = transient_buffer
+        self.memory_hierarchy: MemoryHierarchy | None = None
+        self.default_target_memory_level: MemoryLevel | None = None
+
+    def set_memory_hierarchy(self, memory_hierarchy: MemoryHierarchy, default_target_memory_level: MemoryLevel) -> None:
+        """Give the platform a memory hierarchy
+
+        Memory-level annotation and tiling need a platform that has
+        one.
+
+        Parameters
+        ----------
+        memory_hierarchy : MemoryHierarchy
+            The platform's memory levels
+        default_target_memory_level : MemoryLevel
+            The level that kernels tile their tensors into by default
+
+        """
+        self.memory_hierarchy = memory_hierarchy
+        self.default_target_memory_level = default_target_memory_level
+
+    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
+        """Return the memory level that a node tiles a tensor into
+
+        Parameters
+        ----------
+        node : gs.Node
+            The node that uses the tensor
+        tensor_name : str
+            The tensor's name
+        ctxt : NetworkContext
+            The current network context
+
+        Returns
+        -------
+        str
+            The name of the target memory level
+
+        """
+        _, _, _ = node, tensor_name, ctxt
+        return self.default_target_memory_level.name
 
     def __repr__(self) -> str:
         ret_str = f"{self.__class__.__name__}("
@@ -125,21 +168,6 @@ class DeploymentPlatform():
         ret_str += f"transientBuffer={self.transient_buffer_cls.__name__}"
         ret_str += ")"
         return ret_str
-
-
-class DeploymentPlatformWrapper(DeploymentPlatform):
-
-    def __init__(self, platform: DeploymentPlatform):
-        super().__setattr__("_innerObject", platform)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._innerObject, name)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if hasattr(self._innerObject, name):
-            setattr(self._innerObject, name, value)
-        else:
-            super().__setattr__(name, value)
 
 
 class NetworkContainer():

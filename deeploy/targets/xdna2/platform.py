@@ -6,7 +6,6 @@ import onnx_graphsurgeon as gs
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, \
     StructBuffer, TopologyOptimizer, TransientBuffer, VariableBuffer
-from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
 from deeploy.stdlib.layers import AddLayer
 from deeploy.stdlib.parsers import AddParser
 from deeploy.stdlib.templates import allocate_template, free_template
@@ -98,28 +97,6 @@ class XDNA2Platform(DeploymentPlatform):
             engines = [XDNA2Engine()]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-
-class MemoryXDNA2Platform(MemoryPlatform):
-    """XDNA2 platform with memory hierarchy support for tiling.
-
-    Defines the memory hierarchy:
-    - L1: 8KB per AIE core (local memory)
-    - L3: Shared memory for entire AIE array
-    """
-
-    def __init__(self,
-                 memory_hierarchy: MemoryHierarchy,
-                 default_target_memory_level: MemoryLevel,
-                 engines = None,
-                 variable_buffer = XDNA2VariableBuffer,
-                 constant_buffer = XDNA2ConstantBuffer,
-                 struct_buffer = XDNA2StructBuffer,
-                 transient_buffer = XDNA2TransientBuffer) -> None:
-        if engines is None:
-            engines = [XDNA2AIECoreEngine()]
-        super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
-                         struct_buffer, transient_buffer)
-
     def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
         """Get the target memory level for a tensor in a given node.
 
@@ -127,25 +104,6 @@ class MemoryXDNA2Platform(MemoryPlatform):
         Otherwise use the default target memory level (typically L3).
         """
         # Check if node has an engine assignment
-        if hasattr(node, '_engine_assignment'):
-            engine = node._engine_assignment
-            if isinstance(engine, XDNA2AIECoreEngine) and hasattr(engine, 'preferred_memory_level'):
-                return engine.preferred_memory_level
-
-        return self.default_target_memory_level.name
-
-
-class MemoryXDNA2PlatformWrapper(MemoryPlatformWrapper):
-    """Wrapper for XDNA2Platform with memory-level support."""
-
-    def __init__(self, platform: XDNA2Platform, memory_hierarchy: MemoryHierarchy,
-                 default_target_memory_level: MemoryLevel):
-        assert isinstance(platform, XDNA2Platform), \
-            f"Given platform is not an instance of XDNA2Platform. Platform type: {type(platform).__name__}"
-        super().__init__(platform, memory_hierarchy, default_target_memory_level)
-
-    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
-        """Get the target memory level for a tensor in a given node."""
         if hasattr(node, '_engine_assignment'):
             engine = node._engine_assignment
             if isinstance(engine, XDNA2AIECoreEngine) and hasattr(engine, 'preferred_memory_level'):

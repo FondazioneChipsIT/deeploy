@@ -9,7 +9,7 @@ import numpy as np
 import onnx
 import onnx_graphsurgeon as gs
 import pytest
-from test_utils.platform_mapping import map_deployer, map_platform, setup_memory_platform
+from test_utils.platform_mapping import map_deployer, map_platform
 from test_utils.testRunner import TestGeneratorArgumentParser
 from test_utils.type_mapping import infer_type_and_offset
 
@@ -158,9 +158,8 @@ def setup_deployer(memory_hierarchy: MemoryHierarchy, graph: gs.Graph) -> Networ
     memory_level_annotation_passes = [AnnotateIOMemoryLevel("L2"), AnnotateDefaultMemoryLevel(memory_hierarchy)]
 
     # Make the platform memory-level aware
-    deployer.platform = setup_memory_platform(deployer.platform,
-                                              memory_hierarchy,
-                                              default_target_memory_level = memory_hierarchy.memory_levels["L1"])
+    deployer.platform.set_memory_hierarchy(memory_hierarchy,
+                                           default_target_memory_level = memory_hierarchy.memory_levels["L1"])
     # Make the deployer memory-level aware
     deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
 

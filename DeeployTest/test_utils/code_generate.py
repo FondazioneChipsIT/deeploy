@@ -9,7 +9,7 @@ import numpy as np
 from deeploy import CodeGenVerbosity, ConstantBuffer, NetworkDeployer, VariableBuffer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.targets.mempool.platform import MemPoolPlatform
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform
+from deeploy.targets.pulpopen.platform import PULPPlatform
 from deeploy.targets.snitch.platform import SnitchPlatform
 
 _TEXT_ALIGN = 30
@@ -135,7 +135,7 @@ def generate_test_network_header(deployer: NetworkDeployer) -> str:
     #include <stdlib.h>
     """
     ret_str += deployer.generate_include_string()
-    if isinstance(deployer.platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper)):
+    if isinstance(deployer.platform, PULPPlatform):
         ret_str += """
         void RunNetwork();
         void InitNetwork();
@@ -174,12 +174,12 @@ def generate_test_network_implementation(deployer: NetworkDeployer, verbosity_cf
     ret_str += deployer.generate_global_definition_code()
 
     # MemPool and Snitch declare intermediate buffers at file scope (before RunNetwork) so they are shared across cores.
-    if isinstance(deployer.platform, (MemPoolPlatform, SnitchPlatform)):
+    if isinstance(deployer.platform, (MemPoolPlatform, SnitchPlatform)) and deployer.platform.memory_hierarchy is None:
         ret_str += deployer.generate_inference_initialization_code()
         ret_str += """
         void RunNetwork(__attribute__((unused)) uint32_t core_id, __attribute__((unused)) uint32_t numThreads){
         """
-    elif isinstance(deployer.platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper)):
+    elif isinstance(deployer.platform, PULPPlatform):
         ret_str += """
         void RunNetwork(){
         """
@@ -191,7 +191,7 @@ def generate_test_network_implementation(deployer: NetworkDeployer, verbosity_cf
         ret_str += deployer.generate_inference_initialization_code()
 
     ret_str += deployer.generate_function(verbosity_cfg)
-    if isinstance(deployer.platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper)):
+    if isinstance(deployer.platform, PULPPlatform):
         ret_str += """
         }
 

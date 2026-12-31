@@ -8,23 +8,20 @@ import onnx_graphsurgeon as gs
 
 from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
-from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
 from deeploy.targets.chimera.deployer import ChimeraDeployer
 from deeploy.targets.chimera.platform import ChimeraPlatform, chimera_optimizer
 from deeploy.targets.cortexm.deployer import CMSISDeployer
 from deeploy.targets.cortexm.platform import CMSISPlatform, cmsis_optimizer
 from deeploy.targets.gap9.deployer import GAP9Deployer
-from deeploy.targets.gap9.platform import GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper
+from deeploy.targets.gap9.platform import GAP9Platform
 from deeploy.targets.generic.deployer import GenericDeployer
 from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
 from deeploy.targets.mempool.deployer import MemPoolDeployer
 from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
 from deeploy.targets.neureka.deployer import NeurekaDeployer
-from deeploy.targets.neureka.platform import MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper, NeurekaPlatform, \
-    neureka_optimizer
+from deeploy.targets.neureka.platform import NeurekaPlatform, neureka_optimizer
 from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, MemoryPULPPlatformWrapper, PULPPlatform, \
-    pulp_optimizer
+from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.targets.softhier.deployer import SoftHierDeployer
@@ -89,21 +86,6 @@ def map_platform(platform_name: str) -> tuple[DeploymentPlatform, bool]:
         raise RuntimeError(f"Deployment platform {platform_name} is not implemented")
 
     return platform, sign_prop
-
-
-def setup_memory_platform(platform: DeploymentPlatform, memory_hierarchy: MemoryHierarchy,
-                          default_target_memory_level: MemoryLevel) -> MemoryPlatform | MemoryPlatformWrapper:
-    if isinstance(platform, PULPPlatform):
-        return MemoryPULPPlatformWrapper(platform, memory_hierarchy, default_target_memory_level)
-    elif isinstance(platform, NeurekaPlatform):
-        weight_memory_level = memory_hierarchy.memory_levels["WeightMemory_SRAM"] \
-            if "WeightMemory_SRAM" in memory_hierarchy.memory_levels else None
-        return MemoryNeurekaPlatformWrapper(platform, memory_hierarchy, default_target_memory_level,
-                                            weight_memory_level)
-    if isinstance(platform, GAP9Platform):
-        return MemoryGAP9PlatformWrapper(platform, memory_hierarchy, default_target_memory_level)
-    else:
-        return MemoryPlatformWrapper(platform, memory_hierarchy, default_target_memory_level)
 
 
 def map_deployer(platform: DeploymentPlatform,
@@ -215,7 +197,7 @@ def map_deployer(platform: DeploymentPlatform,
                                  deeploy_state_dir = deeploy_state_dir,
                                  input_offsets = input_offsets)
 
-    elif isinstance(platform, (NeurekaPlatform, MemoryNeurekaPlatform, MemoryNeurekaPlatformWrapper)):
+    elif isinstance(platform, NeurekaPlatform):
 
         if lowering_optimizer is None:
             lowering_optimizer = neureka_optimizer
@@ -232,7 +214,7 @@ def map_deployer(platform: DeploymentPlatform,
                                    default_channels_first = default_channels_first,
                                    deeploy_state_dir = deeploy_state_dir)
 
-    elif isinstance(platform, (GAP9Platform, MemoryGAP9Platform, MemoryGAP9PlatformWrapper)):
+    elif isinstance(platform, GAP9Platform):
 
         if lowering_optimizer is None:
             lowering_optimizer = pulp_optimizer
@@ -249,7 +231,7 @@ def map_deployer(platform: DeploymentPlatform,
                                 default_channels_first = default_channels_first,
                                 deeploy_state_dir = deeploy_state_dir)
 
-    elif isinstance(platform, (PULPPlatform, MemoryPULPPlatform, MemoryPULPPlatformWrapper)):
+    elif isinstance(platform, PULPPlatform):
 
         if lowering_optimizer is None:
             lowering_optimizer = pulp_optimizer
@@ -302,12 +284,11 @@ def map_deployer(platform: DeploymentPlatform,
         # Lazy-import XDNA2 to avoid requiring mlir-aie on non-XDNA2 platforms
         try:
             from deeploy.targets.xdna2.deployer import XDNA2Deployer
-            from deeploy.targets.xdna2.platform import MemoryXDNA2Platform, MemoryXDNA2PlatformWrapper, XDNA2Platform, \
-                xdna2_optimizer
+            from deeploy.targets.xdna2.platform import XDNA2Platform, xdna2_optimizer
         except ImportError:
             raise RuntimeError(f"Deployer for platform {platform} is not implemented")
 
-        if not isinstance(platform, (XDNA2Platform, MemoryXDNA2Platform, MemoryXDNA2PlatformWrapper)):
+        if not isinstance(platform, XDNA2Platform):
             raise RuntimeError(f"Deployer for platform {platform} is not implemented")
 
         if lowering_optimizer is None:

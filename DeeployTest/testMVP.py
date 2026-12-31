@@ -14,7 +14,7 @@ import onnx_graphsurgeon as gs
 import pytest
 from test_utils.code_generate import generate_test_network
 from test_utils.graph_debug import generate_debug_config
-from test_utils.platform_mapping import map_deployer, map_platform, setup_memory_platform
+from test_utils.platform_mapping import map_deployer, map_platform
 from test_utils.testRunner import TestGeneratorArgumentParser
 from test_utils.tiling_utils import DBOnlyL3Tiler, DBTiler, SBTiler
 from test_utils.type_mapping import infer_type_and_offset
@@ -92,8 +92,7 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
                             input_offsets = input_offsets,
                             scheduler = _mock_scheduler)
 
-    # Make platform memory-aware after mapDeployer because it requires the platform to be an instance of an unwrapped platform
-    deployer.platform = setup_memory_platform(deployer.platform, memory_hierarchy, default_target_memory_level)
+    deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level)
 
     memory_level_annotation_passes = [
         AnnotateIOMemoryLevel(default_io_memory_level.name),

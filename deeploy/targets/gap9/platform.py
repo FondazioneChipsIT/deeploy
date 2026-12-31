@@ -3,11 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import numpy as np
-import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, StructBuffer, \
-    TransientBuffer, VariableBuffer
-from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel, MemoryPlatform, MemoryPlatformWrapper
+from deeploy import ConstantBuffer, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, TransientBuffer, \
+    VariableBuffer
 from deeploy.stdlib.bindings import basic_gemm_bindings, basic_pad1d_bindings, basic_pad2d_bindings, \
     basic_rq_integer_div_binding
 from deeploy.stdlib.layers import AddLayer, ConcatLayer, ConvLayer, GatherLayer, GELULayer, GEMMLayer, LayerNormLayer, \
@@ -277,42 +275,3 @@ class GAP9Platform(DeploymentPlatform):
         if engines is None:
             engines = [GAP9ClusterEngine("GAP9Cluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
-
-
-class MemoryGAP9Platform(MemoryPlatform):
-
-    untiled_ops = ["add"]
-
-    def __init__(self,
-                 memory_hierarchy: MemoryHierarchy,
-                 default_target_memory_level: MemoryLevel,
-                 engines = None,
-                 variable_buffer = GAP9VariableBuffer,
-                 constant_buffer = GAP9ConstantBuffer,
-                 struct_buffer = GAP9StructBuffer,
-                 transient_buffer = GAP9TransientBuffer) -> None:
-        if engines is None:
-            engines = [GAP9ClusterEngine("GAP9Cluster")]
-        super().__init__(memory_hierarchy, default_target_memory_level, engines, variable_buffer, constant_buffer,
-                         struct_buffer, transient_buffer)
-
-    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
-        if node.op in self.untiled_ops:
-            return ctxt.lookup(tensor_name)._memoryLevel
-        return super().get_target_memory_level(node, tensor_name, ctxt)
-
-
-class MemoryGAP9PlatformWrapper(MemoryPlatformWrapper):
-
-    untiled_ops = []
-
-    def __init__(self, platform: GAP9Platform, memory_hierarchy: MemoryHierarchy,
-                 default_target_memory_level: MemoryLevel):
-        assert isinstance(platform, GAP9Platform), \
-        f"Given platform is not an instance of GAP9Platform. Platform type: {type(platform).__name__}"
-        super().__init__(platform, memory_hierarchy, default_target_memory_level)
-
-    def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
-        if node.op in self.untiled_ops:
-            return ctxt.lookup(tensor_name)._memoryLevel
-        return super().get_target_memory_level(node, tensor_name, ctxt)

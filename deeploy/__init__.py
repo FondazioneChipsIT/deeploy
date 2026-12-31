@@ -7,8 +7,7 @@ from deeploy.ir.context import BACKEND_POST_BINDING_FILENAME, BACKEND_POST_PARSI
     CodeTransformation, CodeTransformationPass, ConstantBuffer, CopyableTemplate, ExecutionBlock, GlobalDefinition, \
     NetworkContext, NodeTemplate, OperatorRepresentation, Schedule, Shape, StructBuffer, SubGraph, TransientBuffer, \
     VariableBuffer
-from deeploy.ir.deployment import DeploymentEngine, DeploymentPlatform, DeploymentPlatformWrapper, NetworkContainer, \
-    NetworkDeployer
+from deeploy.ir.deployment import DeploymentEngine, DeploymentPlatform, NetworkContainer, NetworkDeployer
 from deeploy.ir.nodes import NodeBinding, NodeMapper, NodeParser, NodeTypeChecker, ONNXLayer
 from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizationPass, TopologyOptimizer
 from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
@@ -25,7 +24,6 @@ __all__ = [
     "CopyableTemplate",
     "DeploymentEngine",
     "DeploymentPlatform",
-    "DeploymentPlatformWrapper",
     "ExecutionBlock",
     "GlobalDefinition",
     "MIDDLEWARE_POST_LOWERING_FILENAME",

@@ -23,7 +23,7 @@ from test_utils.testRunner import TestGeneratorArgumentParser
 from deeploy.data_types import bfloat16_t, pointer_class
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel
-from deeploy.targets.xdna2.platform import MemoryXDNA2Platform, XDNA2AIECoreEngine, xdna2_tiling_mapping
+from deeploy.targets.xdna2.platform import XDNA2AIECoreEngine, XDNA2Platform, xdna2_tiling_mapping
 from deeploy.tiling import TilerDeployerWrapper
 
 
@@ -141,7 +141,7 @@ def generate_network_xdna2(args):
     l1_size = int(getattr(args, 'l1', None) or 64000)  # 64KB default
     l3_size = int(getattr(args, 'l3', None) or 128 * 1024 * 1024)  # 128MB default
 
-    log.info(f"[XDNA2] Using MemoryXDNA2Platform with L1={l1_size}, L3={l3_size}")
+    log.info(f"[XDNA2] Using XDNA2Platform with L1={l1_size}, L3={l3_size}")
 
     l1_level = MemoryLevel("L1", neighbour_names = ["L3"], size = l1_size)
     l3_level = MemoryLevel("L3", neighbour_names = ["L1"], size = l3_size)
@@ -149,10 +149,9 @@ def generate_network_xdna2(args):
     memory_hierarchy.set_default_memory_level("L3")  # Tensors default to L3
 
     # Create memory-aware platform with AIE core engines
-    mem_platform = MemoryXDNA2Platform(
-        memory_hierarchy = memory_hierarchy,
-        default_target_memory_level = l1_level,
+    mem_platform = XDNA2Platform(
         engines = [XDNA2AIECoreEngine(mapping = xdna2_tiling_mapping, preferred_memory_level = "L1")])
+    mem_platform.set_memory_hierarchy(memory_hierarchy, l1_level)
 
     # Create base deployer with memory platform
     deployer = map_deployer(mem_platform,

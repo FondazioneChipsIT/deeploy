@@ -10,7 +10,7 @@ import numpy as np
 import onnx
 import onnx_graphsurgeon as gs
 from test_utils.code_generate import generate_test_network
-from test_utils.platform_mapping import map_deployer, setup_memory_platform
+from test_utils.platform_mapping import map_deployer
 from test_utils.testRunner import escape_ansi
 from test_utils.type_mapping import infer_type_and_offset
 
@@ -70,7 +70,7 @@ if __name__ == "__main__":
 
     deployer = map_deployer(platform, graph, input_types, input_offsets = input_offsets)
     # Make the platform memory-level aware
-    deployer.platform = setup_memory_platform(deployer.platform, memory_hierarchy, default_target_memory_level = l1)
+    deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level = l1)
     # Make the deployer memory-level aware
     deployer = MemoryDeployerWrapper(deployer)
 

@@ -11,9 +11,9 @@ from deeploy import NetworkContext, NetworkDeployer, NodeParser, NodeTemplate, N
     OperatorRepresentation, VariableBuffer
 from deeploy.data_types import BaseType, Pointer, minimal_integer_type, pointer_class
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
-    MemoryHierarchy, MemoryLevel, MemoryPlatformWrapper
+    MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import MemoryPULPPlatform, pulp_optimizer
+from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \
@@ -287,7 +287,8 @@ def setup_pulp_deployer(default_memory: str, target_memory: str, graph: gs.Graph
     memory_hierarchy = MemoryHierarchy(memory_levels)
     memory_hierarchy.set_default_memory_level(default_memory)
 
-    platform = MemoryPULPPlatform(memory_hierarchy, memory_level_map[target_memory])
+    platform = PULPPlatform()
+    platform.set_memory_hierarchy(memory_hierarchy, memory_level_map[target_memory])
 
     deployer = PULPDeployer(graph,
                             platform,
@@ -332,7 +333,7 @@ def setup_snitch_deployer(default_memory: str, target_memory: str, graph: gs.Gra
     memory_hierarchy.set_default_memory_level(default_memory)
 
     platform = SnitchPlatform()
-    platform = MemoryPlatformWrapper(platform, memory_hierarchy, memory_level_map[target_memory])
+    platform.set_memory_hierarchy(memory_hierarchy, memory_level_map[target_memory])
 
     deployer = SnitchDeployer(graph,
                               platform,
