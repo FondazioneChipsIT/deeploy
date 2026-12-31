@@ -20,7 +20,6 @@ from test_utils.tiling_utils import DBOnlyL3Tiler, DBTiler, SBTiler
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import CodeGenVerbosity, NetworkDeployer, ONNXLayer
-from deeploy.engines import EngineColoringDeployerWrapper
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
     MemoryHierarchy, MemoryLevel
@@ -92,10 +91,6 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
                             deeploy_state_dir = _deeploy_state_dir,
                             input_offsets = input_offsets,
                             scheduler = _mock_scheduler)
-
-    # Make the deployer engine-color-aware
-    if args.platform == "Siracusa_w_neureka":
-        deployer = EngineColoringDeployerWrapper(deployer)
 
     # Make platform memory-aware after mapDeployer because it requires the platform to be an instance of an unwrapped platform
     deployer.platform = setup_memory_platform(deployer.platform, memory_hierarchy, default_target_memory_level)

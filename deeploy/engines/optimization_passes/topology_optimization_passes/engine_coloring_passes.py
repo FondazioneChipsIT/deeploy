@@ -2,12 +2,18 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import onnx_graphsurgeon as gs
 
-from deeploy.ir.deployment import DeploymentEngine
 from deeploy.ir.optimizers import TopologyOptimizationPass
 from deeploy.passes.matchers import Match, SubgraphMatcher
 from deeploy.passes.pass_classes import ReplaceSequentialPatternPass, contextagnostic
+
+if TYPE_CHECKING:
+    from deeploy.ir.deployment import DeploymentEngine
 
 
 class EngineMapper:

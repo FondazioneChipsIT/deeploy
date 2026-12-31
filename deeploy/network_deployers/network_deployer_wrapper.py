@@ -5,7 +5,7 @@
 import onnx_graphsurgeon as gs
 
 from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity
-from deeploy.ir.deployment import DeploymentEngine, NetworkDeployer
+from deeploy.ir.deployment import NetworkDeployer
 
 
 class NetworkDeployerWrapper(NetworkDeployer):
@@ -61,10 +61,6 @@ class NetworkDeployerWrapper(NetworkDeployer):
     # PULPDeployer augment
     def generate_buffer_allocation_code(self) -> str:
         return self._innerObject.generate_buffer_allocation_code()
-
-    # MultiEngineDeployer augment
-    def _select_engine(self, node: gs.Node) -> DeploymentEngine:
-        return self._innerObject._select_engine(node)
 
     def _print_memory_summary(self):
         return self._innerObject._print_memory_summary()

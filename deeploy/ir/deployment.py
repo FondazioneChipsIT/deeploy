@@ -19,6 +19,8 @@ import onnx_graphsurgeon as gs
 from onnx.external_data_helper import convert_model_to_external_data
 
 from deeploy.data_types.abstract import Pointer
+from deeploy.engines.optimization_passes.topology_optimization_passes.engine_coloring_passes import \
+    EngineColoringPass, EngineMapper
 from deeploy.ir.context import BACKEND_POST_BINDING_FILENAME, BACKEND_POST_PARSING_FILENAME, \
     MIDDLEWARE_POST_LOWERING_FILENAME, MIDDLEWARE_PRE_LOWERING_FILENAME, NO_VERBOSITY, CodeGenVerbosity, \
     ConstantBuffer, GlobalDefinition, NetworkContext, Schedule, StructBuffer, TransientBuffer, VariableBuffer, \
@@ -998,7 +1000,11 @@ class NetworkDeployer(NetworkContainer):
 
     # Don't override this
     def lower(self, graph: gs.Graph) -> gs.Graph:
-        """Apply the lowering optimize
+        """Apply the lowering optimizer
+
+        On a platform with several engines, color each node with the
+        engine that runs it, before the first lowering pass and after
+        each one.
 
         Parameters
         ----------
@@ -1012,7 +1018,20 @@ class NetworkDeployer(NetworkContainer):
             DeploymentPlatform's Mapping
 
         """
-        return self.lowering_optimizer.optimize(graph)
+        if len(self.platform.engines) < 2:
+            return self.lowering_optimizer.optimize(graph)
+
+        coloring_pass = EngineColoringPass(EngineMapper({engine.name: engine for engine in self.platform.engines}))
+        passes = [coloring_pass]
+        for _pass in self.lowering_optimizer.passes:
+            passes += [_pass, coloring_pass]
+        graph = TopologyOptimizer(passes, name = self.lowering_optimizer.name).optimize(graph)
+
+        uncolored_nodes = [node for node in graph.nodes if "engine" not in node.attrs]
+        assert len(uncolored_nodes) == 0, \
+            f"Missing engine color for nodes {[node.name for node in uncolored_nodes]} " \
+            f"with operations {set(node.op for node in uncolored_nodes)}"
+        return graph
 
     # Helper function for duplicate constants
     # Makes sure to copy the value because otherwise, constant folding fails with a warning
