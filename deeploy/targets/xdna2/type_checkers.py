@@ -4,8 +4,9 @@
 
 from collections.abc import Sequence
 
-from deeploy import OperatorRepresentation, SignPropTypeChecker, VariableBuffer
+from deeploy import OperatorRepresentation, VariableBuffer
 from deeploy.data_types import Pointer
+from deeploy.stdlib.type_checkers import SignPropTypeChecker
 
 
 class XDNA2AddChecker(SignPropTypeChecker):

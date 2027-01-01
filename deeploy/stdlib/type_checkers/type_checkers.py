@@ -5,8 +5,9 @@
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, NetworkContext, OperatorRepresentation, SignPropTypeChecker, VariableBuffer
+from deeploy import ConstantBuffer, NetworkContext, OperatorRepresentation, VariableBuffer
 from deeploy.data_types import FloatImmediate
+from deeploy.stdlib.type_checkers.sign_prop_type_checker import SignPropTypeChecker
 
 
 class DummyChecker(SignPropTypeChecker):

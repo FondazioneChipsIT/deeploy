@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from deeploy.stdlib.type_checkers.sign_prop_type_checker import SignPropTypeChecker
 from deeploy.stdlib.type_checkers.type_checkers import AddChecker, BatchNormChecker, CLCAChecker, ConcatChecker, \
     ConvChecker, DebugPrintChecker, DequantChecker, DivChecker, DummyChecker, FloatConcatChecker, GatherChecker, \
     GELUChecker, GEMMChecker, HardswishChecker, LayerNormChecker, LinearAttentionChecker, MatMulChecker, \
@@ -48,6 +49,7 @@ __all__ = [
     "ReshapeChecker",
     "SGDChecker",
     "SigmoidChecker",
+    "SignPropTypeChecker",
     "SliceChecker",
     "SoftmaxChecker",
     "SoftmaxCrossEntropyLossChecker",

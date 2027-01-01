@@ -72,7 +72,6 @@ name = "Tier 1 never imports deeploy.stdlib"
 type = "forbidden"
 source_modules = [
   "deeploy.ir",
-  "deeploy.type_checkers",
   "deeploy.data_types",
   "deeploy.passes",
   "deeploy.codegen",
@@ -90,7 +89,6 @@ type = "forbidden"
 source_modules = ["deeploy.stdlib"]
 forbidden_modules = [
   "deeploy.ir",
-  "deeploy.type_checkers",
   "deeploy.data_types.*",
   "deeploy.passes.*",
   "deeploy.codegen.*",
@@ -107,7 +105,6 @@ type = "forbidden"
 source_modules = ["deeploy.targets", "test_utils"]
 forbidden_modules = [
   "deeploy.ir",
-  "deeploy.type_checkers",
   "deeploy.data_types.*",
   "deeploy.passes.*",
   "deeploy.codegen.*",
