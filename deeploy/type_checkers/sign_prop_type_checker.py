@@ -22,16 +22,9 @@ class SignPropTypeChecker(NodeTypeChecker):
         ctxt = super().type_infer_global_ctxt(ctxt, node)
 
         for input_node, _type in zip(node.inputs, self.input_types):
-            if isinstance(ctxt.lookup(input_node.name), ConstantBuffer):
-                reference = ctxt.lookup(input_node.name)
-
-                # Absent optional input: zero-sized placeholder, nothing to infer
-                if reference.values.size == 0:
-                    continue
-
-                if not _type.referenced_type.check_promotion(reference.values):
-                    raise Exception(f"Can't cast {reference} to {_type}!")
-
+            reference = ctxt.lookup(input_node.name)
+            # Absent optional input: zero-sized placeholder, nothing to infer
+            if isinstance(reference, ConstantBuffer) and reference.values.size > 0:
                 reference.n_levels = reference.values.max() - reference.values.min()
                 reference._signed = _type.referenced_type.type_min < 0
 
