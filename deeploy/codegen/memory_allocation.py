@@ -88,7 +88,16 @@ class MemoryManagementGeneration(CodeTransformationPass, IntrospectiveCodeTransf
     """A code transformation pass that manages memory allocation and deallocation for buffers.
 
     This pass is responsible for ensuring that memory is allocated for buffers when they are needed and deallocated when
-    they are no longer in use."""
+    they are no longer in use.
+
+    Attributes
+    ----------
+    emit_code : bool
+        Whether the pass adds the allocation and deallocation code.
+        Without it, the pass only tracks liveness and sizes.
+    """
+
+    emit_code = True
 
     def __init__(self, memory_level_regex: str | None = None):
         """Initialize the memory management generation pass.
@@ -258,31 +267,27 @@ class MemoryManagementGeneration(CodeTransformationPass, IntrospectiveCodeTransf
             assert buffer._live == False, f"Tried to allocate already live buffer {buffer.name}"
             buffer._live = True
 
-            memory_level = "None" if not hasattr(buffer, "_memoryLevel") else buffer._memoryLevel
-            if memory_level not in ctxt._dynamic_size:
-                ctxt._dynamic_size[memory_level] = int(buffer.size_in_bytes)
-            else:
-                ctxt._dynamic_size[memory_level] += int(buffer.size_in_bytes)
+            memory_level = getattr(buffer, "_memoryLevel", "None")
+            ctxt._dynamic_size[memory_level] = ctxt._dynamic_size.get(memory_level, 0) + int(buffer.size_in_bytes)
 
-            execution_block.add_left(buffer.alloc_template, buffer._buffer_representation())
+            if self.emit_code:
+                execution_block.add_left(buffer.alloc_template, buffer._buffer_representation())
 
-        for levels in ctxt._dynamic_size.keys():
-            if levels not in ctxt._max_dynamic_size:
-                ctxt._max_dynamic_size[levels] = max(0, ctxt._dynamic_size[levels])
-            else:
-                ctxt._max_dynamic_size[levels] = max(ctxt._max_dynamic_size.get(levels, 0), ctxt._dynamic_size[levels])
+        for memory_level, size in ctxt._dynamic_size.items():
+            ctxt._max_dynamic_size[memory_level] = max(ctxt._max_dynamic_size.get(memory_level, 0), size)
 
         for buffer in inputs + transients:
             assert buffer._live == True, f"Tried to deallocate already dead buffer {buffer.name}"
             buffer._live = False
             # Don't deallocate if it's an alias of a live buffer
             if not buffer.has_live_aliases(ctxt):
-                memory_level = "None" if not hasattr(buffer, "_memoryLevel") else buffer._memoryLevel
-                if memory_level not in ctxt._dynamic_size:
-                    ctxt._dynamic_size[memory_level] = 0
-                else:
+                memory_level = getattr(buffer, "_memoryLevel", "None")
+                if memory_level in ctxt._dynamic_size:
                     ctxt._dynamic_size[memory_level] -= int(buffer.size_in_bytes)
-                execution_block.add_right(buffer.dealloc_template, buffer._buffer_representation())
+                else:
+                    ctxt._dynamic_size[memory_level] = 0
+                if self.emit_code:
+                    execution_block.add_right(buffer.dealloc_template, buffer._buffer_representation())
 
         return ctxt, execution_block
 
@@ -296,78 +301,4 @@ class MemoryPassthroughGeneration(MemoryManagementGeneration):
     code that reflects these changes.
     """
 
-    def __init__(self, memory_hierarchy_regex: str | None = None):
-        """Initialize the memory management passthrough pass.
-
-        Args:
-            memory_hierarchy_regex (Optional[str], optional): A regex pattern to match memory hierarchy.
-            Defaults to None.
-        """
-        super().__init__(memory_hierarchy_regex)
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """Apply the memory management passthrough transformation.
-
-        This function marks buffers as live or dead based on their usage, without performing any actual
-        memory allocation or deallocation.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context.
-        execution_block : ExecutionBlock
-            The execution block.
-        name : str
-            The name of the buffer.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Defaults to _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            The updated network context and execution block.
-        """
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = False)
-        local_buffers = [ctxt.local_objects[ref] for ref in references]
-        memory_level_buffers = [buff for buff in local_buffers if self.is_memory_level(buff)]
-
-        transients = [buff for buff in memory_level_buffers if self.is_transient(buff, name)]
-        outputs = [buff for buff in memory_level_buffers if self.is_output(buff, name)]
-        inputs = [buff for buff in memory_level_buffers if self.is_final_input(buff, name)]
-
-        for buffer in outputs + transients:
-            assert buffer._live == False, f"Tried to allocate already live buffer {buffer.name}"
-
-            memory_level = "None" if not hasattr(buffer, "_memoryLevel") else buffer._memoryLevel
-            if memory_level not in ctxt._dynamic_size:
-                ctxt._dynamic_size[memory_level] = int(buffer.size_in_bytes)
-            else:
-                ctxt._dynamic_size[memory_level] += int(buffer.size_in_bytes)
-
-            buffer._live = True
-
-        for levels in ctxt._dynamic_size.keys():
-            if levels not in ctxt._max_dynamic_size:
-                ctxt._max_dynamic_size[levels] = max(0, ctxt._dynamic_size[levels])
-            else:
-                ctxt._max_dynamic_size[levels] = max(ctxt._max_dynamic_size.get(levels, 0), ctxt._dynamic_size[levels])
-
-        for buffer in inputs + transients:
-            assert buffer._live == True, f"Tried to deallocate already dead buffer {buffer.name}"
-
-            memory_level = "None" if not hasattr(buffer, "_memoryLevel") else buffer._memoryLevel
-            if memory_level not in ctxt._dynamic_size:
-                ctxt._dynamic_size[memory_level] = 0
-            else:
-                ctxt._dynamic_size[memory_level] -= int(buffer.size_in_bytes)
-
-            buffer._live = False
-
-        return ctxt, execution_block
+    emit_code = False
