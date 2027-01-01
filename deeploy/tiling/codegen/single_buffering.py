@@ -165,41 +165,12 @@ class ProfilingSingleBufferingTilingMixIn(PrototypeTilingMixIn, ProfilingPrototy
                            egress_dma_statements: list[CodeSnippet],
                            close_loop_statements: list[CodeSnippet]) -> ExecutionBlock:
 
-        node_name = meta_info.node_name
-        tile_idx_var = meta_info.tile_idx_var
-
-        _open_loop_statements = [open_loop_statements[0]]
-        _open_loop_statements.append(
-            CodeSnippet(cls._measure_cycles, {
-                "measurements": f"{node_name}_ingress_dma_wait_start_measurements",
-                "tileIdxVar": tile_idx_var
-            }))
-        _open_loop_statements += open_loop_statements[1:]
-
-        _ingress_dma_statements = []
-        _ingress_dma_statements += ingress_dma_statements
-        _ingress_dma_statements.append(
-            CodeSnippet(cls._measure_cycles, {
-                "measurements": f"{node_name}_ingress_dma_wait_end_measurements",
-                "tileIdxVar": tile_idx_var
-            }))
-
+        open_loop_statements, ingress_dma_statements, egress_dma_statements = cls.profile_loop_statements(
+            meta_info,
+            open_loop_statements,
+            ingress_dma_statements,
+            egress_dma_statements,
+            first_ingress_measured_in_setup = False)
         execution_block = cls.kernel_profiling_wrap(execution_block, meta_info)
-
-        _egress_dma_statements = []
-        _egress_dma_statements.append(
-            CodeSnippet(cls._measure_cycles, {
-                "measurements": f"{node_name}_egress_dma_wait_start_measurements",
-                "tileIdxVar": tile_idx_var
-            }))
-        _egress_dma_statements += egress_dma_statements
-        _egress_dma_statements.append(
-            CodeSnippet(cls._measure_cycles, {
-                "measurements": f"{node_name}_egress_dma_wait_end_measurements",
-                "tileIdxVar": tile_idx_var
-            }))
-
-        execution_block = super().generate_loop_code(execution_block, meta_info, _open_loop_statements,
-                                                     _ingress_dma_statements, _egress_dma_statements,
-                                                     close_loop_statements)
-        return execution_block
+        return super().generate_loop_code(execution_block, meta_info, open_loop_statements, ingress_dma_statements,
+                                          egress_dma_statements, close_loop_statements)

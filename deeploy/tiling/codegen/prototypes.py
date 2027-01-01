@@ -250,3 +250,52 @@ class ProfilingPrototypeMixIn(ABC):
             })
 
         return execution_block
+
+    @classmethod
+    def profile_loop_statements(
+            cls, meta_info: TilingMetaInfo, open_loop_statements: list[CodeSnippet],
+            ingress_dma_statements: list[CodeSnippet], egress_dma_statements: list[CodeSnippet],
+            first_ingress_measured_in_setup: bool) -> tuple[list[CodeSnippet], list[CodeSnippet], list[CodeSnippet]]:
+        """Add the DMA wait measurements to the tiling loop statements
+
+        Parameters
+        ----------
+        meta_info : TilingMetaInfo
+            Names of the node and of the tile index variable
+        open_loop_statements : list[CodeSnippet]
+            Statements that open the tiling loop
+        ingress_dma_statements : list[CodeSnippet]
+            Statements that wait for the input tiles
+        egress_dma_statements : list[CodeSnippet]
+            Statements that wait for the output tiles
+        first_ingress_measured_in_setup : bool
+            Whether the setup code measures when the first input wait
+            starts, as double buffering does; the loop then measures it
+            from the second tile on
+
+        Returns
+        -------
+        tuple[list[CodeSnippet], list[CodeSnippet], list[CodeSnippet]]
+            The open-loop, ingress and egress statements with the
+            measurements
+        """
+        node_name = meta_info.node_name
+        tile_idx_var = meta_info.tile_idx_var
+
+        def measure(measurements: str) -> CodeSnippet:
+            return CodeSnippet(cls._measure_cycles, {
+                "measurements": f"{node_name}_{measurements}_measurements",
+                "tileIdxVar": tile_idx_var
+            })
+
+        ingress_start = [measure("ingress_dma_wait_start")]
+        if first_ingress_measured_in_setup:
+            ingress_start = [
+                CodeSnippet(cls._measure_condition_setup, {"cond": f"{tile_idx_var} > 0"}), *ingress_start,
+                CodeSnippet(cls._measure_condition_end, {})
+            ]
+
+        open_loop = [open_loop_statements[0], *ingress_start, *open_loop_statements[1:]]
+        ingress = [*ingress_dma_statements, measure("ingress_dma_wait_end")]
+        egress = [measure("egress_dma_wait_start"), *egress_dma_statements, measure("egress_dma_wait_end")]
+        return open_loop, ingress, egress
