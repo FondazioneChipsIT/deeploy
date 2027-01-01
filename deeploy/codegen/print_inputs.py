@@ -4,7 +4,7 @@
 
 from deeploy.codegen.introspective_code_transformation import IntrospectiveCodeTransformationMixIn
 from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity, CodeTransformationPass, ConstantBuffer, ExecutionBlock, \
-    NetworkContext, NodeTemplate, StructBuffer, TransientBuffer
+    NetworkContext, NodeTemplate, StructBuffer, TransientBuffer, VariableBuffer
 
 _debug_print_template = NodeTemplate("""
 <%
@@ -32,7 +32,104 @@ printf("], \\n");
 """)
 
 
-class PrintInputGeneration(CodeTransformationPass, IntrospectiveCodeTransformationMixIn):
+class _PrintGeneration(CodeTransformationPass, IntrospectiveCodeTransformationMixIn):
+    """Base of the passes that print tensors around an operation
+
+    Subclasses choose the tensors in `_prints`, and set `print_after`
+    to print after the operation instead of before it.
+    """
+
+    print_after = False
+
+    def _prints(self, ctxt: NetworkContext, buffer: VariableBuffer, name: str) -> bool:
+        """Return whether to print this tensor
+
+        Parameters
+        ----------
+        ctxt : NetworkContext
+            The network context containing buffer information.
+        buffer : VariableBuffer
+            The tensor, with references resolved to the buffer they
+            point to.
+        name : str
+            The name of the operation.
+
+        Returns
+        -------
+        bool
+            Whether the pass prints the tensor
+        """
+        raise NotImplementedError
+
+    def _get_rep_dict(self, ctxt: NetworkContext, ref: str, name: str):
+        """Create the template variables to print a tensor
+
+        Parameters
+        ----------
+        ctxt : NetworkContext
+            The network context containing buffer information.
+        ref : str
+            The reference name of the tensor.
+        name : str
+            The name of the operation.
+
+        Returns
+        -------
+        dict or None
+            None if the pass does not print the tensor, otherwise the
+            buffer name, type and shape and the operation name
+        """
+        _buf = ctxt.lookup(ref)
+        refbuf = _buf
+
+        while hasattr(_buf, "_reference_name"):
+            _buf = ctxt.lookup(_buf._reference_name)
+
+        if not self._prints(ctxt, _buf, name):
+            return None
+
+        return {"bufferName": refbuf.name, "bufferType": _buf._type, "bufferShape": _buf.shape, "nodeName": name}
+
+    def apply(self,
+              ctxt: NetworkContext,
+              execution_block: ExecutionBlock,
+              name: str,
+              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
+        """Add print statements for the chosen tensors of an operation
+
+        Parameters
+        ----------
+        ctxt : NetworkContext
+            The network context containing buffer and type information.
+        execution_block : ExecutionBlock
+            The execution block to instrument.
+        name : str
+            The name of the operation being instrumented.
+        verbose : CodeGenVerbosity, optional
+            The verbosity level for code generation. Default is _NoVerbosity.
+
+        Returns
+        -------
+        Tuple[NetworkContext, ExecutionBlock]
+            The unchanged network context and the execution block with
+            the print statements
+        """
+
+        references = self.extract_dynamic_references(ctxt,
+                                                     execution_block,
+                                                     unroll_structs = True,
+                                                     include_global_references = True)
+
+        add = execution_block.add_right if self.print_after else execution_block.add_left
+        for ref in references:
+            rep = self._get_rep_dict(ctxt, ref, name)
+            if rep is not None:
+                add(_debug_print_template, rep)
+
+        return ctxt, execution_block
+
+
+class PrintInputGeneration(_PrintGeneration):
     """
     Code transformation pass for generating debug print statements for input tensors.
 
@@ -57,105 +154,13 @@ class PrintInputGeneration(CodeTransformationPass, IntrospectiveCodeTransformati
     data type (integer vs floating-point).
     """
 
-    def _get_rep_dict(self, ctxt: NetworkContext, ref: str, name: str):
-        """
-        Create representation dictionary for a tensor reference.
-
-        Analyzes a tensor reference to determine if it should be printed and
-        creates the necessary template variables for code generation.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer information.
-        ref : str
-            The reference name of the tensor to analyze.
-        name : str
-            The name of the operation for filtering tensors.
-
-        Returns
-        -------
-        dict or None
-            A dictionary containing template variables if the tensor should
-            be printed, None otherwise. The dictionary includes:
-            - buffer_name: The name of the buffer reference
-            - bufferType: The data type of the buffer
-            - bufferShape: The shape/dimensions of the buffer
-            - node_name: The operation name
-
-        Notes
-        -----
-        Returns None for:
-        - TransientBuffer, ConstantBuffer, or StructBuffer instances
-        - Tensors that don't have the operation in their user list
-        """
-        _buf = ctxt.lookup(ref)
-        refbuf = _buf
-
-        while hasattr(_buf, "_reference_name"):
-            _buf = ctxt.lookup(_buf._reference_name)
-
-        if isinstance(_buf, (TransientBuffer, ConstantBuffer, StructBuffer)):
-            return None
-
-        if name not in _buf._users:
-            return None
-
-        return {"bufferName": refbuf.name, "bufferType": _buf._type, "bufferShape": _buf.shape, "nodeName": name}
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply input tensor printing transformation to an execution block.
-
-        Analyzes all dynamic references in the execution block and adds debug
-        print statements for input tensors before the operation execution.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with input printing code.
-        name : str
-            The name of the operation being instrumented, used for filtering
-            which tensors are considered inputs.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with input print statements added
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters for tensors that are inputs to this operation
-        3. Adds debug print statements before the operation execution
-        4. Generates formatted output showing tensor metadata and contents
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        for ref in references:
-            ref_dict = self._get_rep_dict(ctxt, ref, name)
-            if ref_dict is not None:
-                execution_block.add_left(_debug_print_template, ref_dict)
-
-        return ctxt, execution_block
+    def _prints(self, ctxt: NetworkContext, buffer: VariableBuffer, name: str) -> bool:
+        """Print the non-transient, non-constant, non-struct tensors
+        that the operation uses"""
+        return not isinstance(buffer, (TransientBuffer, ConstantBuffer, StructBuffer)) and name in buffer._users
 
 
-class PrintOutputGeneration(CodeTransformationPass, IntrospectiveCodeTransformationMixIn):
+class PrintOutputGeneration(_PrintGeneration):
     """
     Code transformation pass for generating debug print statements for output tensors.
 
@@ -179,109 +184,18 @@ class PrintOutputGeneration(CodeTransformationPass, IntrospectiveCodeTransformat
     the tensor.
     """
 
-    def _get_rep_dict(self, ctxt: NetworkContext, ref: str, name: str):
-        """
-        Create representation dictionary for an output tensor reference.
+    print_after = True
 
-        Analyzes a tensor reference to determine if it's an output tensor
-        that should be printed and creates the necessary template variables.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer information.
-        ref : str
-            The reference name of the tensor to analyze.
-        name : str
-            The name of the operation for filtering tensors.
-
-        Returns
-        -------
-        dict or None
-            A dictionary containing template variables if the tensor should
-            be printed, None otherwise. The dictionary includes:
-            - buffer_name: The name of the buffer reference
-            - bufferType: The data type of the buffer
-            - bufferShape: The shape/dimensions of the buffer
-            - node_name: The operation name
-
-        Notes
-        -----
-        Returns None for:
-        - TransientBuffer, ConstantBuffer, or StructBuffer instances
-        - Tensors that have the operation in their user list (inputs)
-        - Unused local tensors (not global and no users)
-        """
-        _buf = ctxt.lookup(ref)
-        refbuf = _buf
-
-        while hasattr(_buf, "_reference_name"):
-            _buf = ctxt.lookup(_buf._reference_name)
-
-        if isinstance(_buf, (TransientBuffer, ConstantBuffer, StructBuffer)):
-            return None
-
-        if name in _buf._users:
-            return None
-
-        if _buf._users == [] and not ctxt.is_global(_buf.name):
-            return None
-
-        return {"bufferName": refbuf.name, "bufferType": _buf._type, "bufferShape": _buf.shape, "nodeName": name}
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply output tensor printing transformation to an execution block.
-
-        Analyzes all dynamic references in the execution block and adds debug
-        print statements for output tensors after the operation execution.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with output printing code.
-        name : str
-            The name of the operation being instrumented, used for filtering
-            which tensors are considered outputs.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with output print statements added
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters for tensors that are outputs from this operation
-        3. Adds debug print statements after the operation execution
-        4. Generates formatted output showing tensor metadata and contents
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        for ref in references:
-            rep = self._get_rep_dict(ctxt, ref, name)
-            if rep is not None:
-                execution_block.add_right(_debug_print_template, rep)
-
-        return ctxt, execution_block
+    def _prints(self, ctxt: NetworkContext, buffer: VariableBuffer, name: str) -> bool:
+        """Print the non-transient, non-constant, non-struct tensors
+        that the operation does not use, unless they are unused
+        local tensors"""
+        if isinstance(buffer, (TransientBuffer, ConstantBuffer, StructBuffer)) or name in buffer._users:
+            return False
+        return buffer._users != [] or ctxt.is_global(buffer.name)
 
 
-class PrintConstantGeneration(CodeTransformationPass, IntrospectiveCodeTransformationMixIn):
+class PrintConstantGeneration(_PrintGeneration):
     """
     Code transformation pass for generating debug print statements for constant tensors.
 
@@ -305,95 +219,6 @@ class PrintConstantGeneration(CodeTransformationPass, IntrospectiveCodeTransform
     loading problems, and weight/bias verification in neural networks.
     """
 
-    def _get_rep_dict(self, ctxt: NetworkContext, ref: str, name: str):
-        """
-        Create representation dictionary for a constant tensor reference.
-
-        Analyzes a tensor reference to determine if it's a constant tensor
-        that should be printed and creates the necessary template variables.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer information.
-        ref : str
-            The reference name of the tensor to analyze.
-        name : str
-            The name of the operation (used for template generation).
-
-        Returns
-        -------
-        dict or None
-            A dictionary containing template variables if the tensor should
-            be printed, None otherwise. The dictionary includes:
-            - buffer_name: The name of the buffer reference
-            - bufferType: The data type of the buffer
-            - bufferShape: The shape/dimensions of the buffer
-            - node_name: The operation name
-
-        Notes
-        -----
-        Returns None for:
-        - Non-ConstantBuffer instances
-        - Constant buffers with no users (unused constants)
-        """
-        _buf = ctxt.lookup(ref)
-        refbuf = _buf
-
-        while hasattr(_buf, "_reference_name"):
-            _buf = ctxt.lookup(_buf._reference_name)
-
-        if not isinstance(_buf, ConstantBuffer) or _buf._users == []:
-            return None
-
-        return {"bufferName": refbuf.name, "bufferType": _buf._type, "bufferShape": _buf.shape, "nodeName": name}
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply constant tensor printing transformation to an execution block.
-
-        Analyzes all dynamic references in the execution block and adds debug
-        print statements for constant tensors before the operation execution.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with constant printing code.
-        name : str
-            The name of the operation being instrumented.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with constant print statements added
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters for constant buffers that have users
-        3. Adds debug print statements before the operation execution
-        4. Generates formatted output showing constant tensor metadata and values
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        for ref in references:
-            rep = self._get_rep_dict(ctxt, ref, name)
-            if rep is not None:
-                execution_block.add_left(_debug_print_template, rep)
-
-        return ctxt, execution_block
+    def _prints(self, ctxt: NetworkContext, buffer: VariableBuffer, name: str) -> bool:
+        """Print the constant tensors that have users"""
+        return isinstance(buffer, ConstantBuffer) and buffer._users != []
