@@ -126,38 +126,7 @@ class iNoNormParser(NodeParser):
         return ctxt, True
 
 
-class iLayerNormParser(NodeParser):
-
-    def parse_node(self, node: gs.Node) -> bool:
-
-        if not all(['D' in node.attrs, 'n_levels' in node.attrs, len(node.inputs) == 3, len(node.outputs) == 1]):
-            return False
-
-        self.op_repr['n_levels'] = int(self._unpack_const(node.attrs['n_levels']))
-        self.op_repr['log2D'] = int(math.log2(self._unpack_const(node.attrs['D'])))
-
-        return True
-
-    def parse_node_ctxt(self,
-                        ctxt: NetworkContext,
-                        node: gs.Node,
-                        channels_first: bool = True) -> tuple[NetworkContext, bool]:
-
-        inputs = ['data_in', 'weight', 'bias']
-        outputs = ['data_out']
-
-        for idx, input_node in enumerate(node.inputs):
-            self.op_repr[inputs[idx]] = ctxt.lookup(input_node.name).name
-        for idx, output_node in enumerate(node.outputs):
-            self.op_repr[outputs[idx]] = ctxt.lookup(output_node.name).name
-
-        self.op_repr['size'] = np.prod(ctxt.lookup(node.inputs[0].name).shape)
-        self.op_repr['lastDimLength'] = ctxt.lookup(node.inputs[0].name).shape[-1]
-
-        return ctxt, True
-
-
-class LayerNormParser(iLayerNormParser):
+class LayerNormParser(NodeParser):
 
     def parse_node(self, node: gs.Node) -> bool:
 
@@ -187,7 +156,20 @@ class LayerNormParser(iLayerNormParser):
         return ctxt, True
 
 
-class LayerNormGradParser(iLayerNormParser):
+class iLayerNormParser(LayerNormParser):
+
+    def parse_node(self, node: gs.Node) -> bool:
+
+        if not all(['D' in node.attrs, 'n_levels' in node.attrs, len(node.inputs) == 3, len(node.outputs) == 1]):
+            return False
+
+        self.op_repr['n_levels'] = int(self._unpack_const(node.attrs['n_levels']))
+        self.op_repr['log2D'] = int(math.log2(self._unpack_const(node.attrs['D'])))
+
+        return True
+
+
+class LayerNormGradParser(NodeParser):
 
     def parse_node(self, node: gs.Node) -> bool:
 
