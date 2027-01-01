@@ -11,7 +11,7 @@ import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from functools import reduce
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import onnx
@@ -43,7 +43,7 @@ class DeploymentEngine():
 
     def __init__(self,
                  name: str,
-                 mapping: dict[str, ONNXLayer | Callable[[gs.Node], Any]],
+                 mapping: dict[str, ONNXLayer],
                  init_code: str = "",
                  include_list: list[str] = [""]) -> None:
         """Instantiate a new engine
@@ -52,7 +52,7 @@ class DeploymentEngine():
         ----------
         name : str
             Name of this compute engine; must be unique per deployemnt
-        mapping : Dict[str, Union[ONNXLayer, Callable[[gs.Node], Any]]]
+        mapping : dict[str, ONNXLayer]
             Mapping between operator names and ONNXLayer implementations
         init_code : str
             Static initialization code for this engine
@@ -268,9 +268,6 @@ class NetworkContainer():
         self.layer_binding: 'OrderedDict[str, ONNXLayer]' = OrderedDict()
         self.parsed = False
         self.platform = platform
-        for engine in self.platform.engines:
-            engine.mapping['Constant'] = lambda x: \
-                self.ctxt.hoist_constant(x.attrs['value'], x.outputs[0].name, None)
 
         self.input_types = input_types
         if not input_offsets:
@@ -416,11 +413,13 @@ class NetworkContainer():
                 flat_schedule += sub_graph
 
         for node in flat_schedule:
+            if node.op == "Constant":
+                self.ctxt.hoist_constant(node.attrs['value'], node.outputs[0].name, None)
+                continue
             engine = self._select_engine(node)
             layer = engine.mapping[node.op](node)
-            if isinstance(layer, ONNXLayer):
-                log.debug(f"   {SUCCESS_MARK} Bind {node.name} to layer {layer.__class__.__name__}")
-                self.layer_binding[layer.node.name] = layer
+            log.debug(f"   {SUCCESS_MARK} Bind {node.name} to layer {layer.__class__.__name__}")
+            self.layer_binding[layer.node.name] = layer
 
     def _parse_node(self, node: ONNXLayer, ctxt: NetworkContext,
                     default_channels_first: bool) -> tuple[NetworkContext, bool]:
