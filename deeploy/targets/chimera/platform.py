@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizer, TransientBuffer, VariableBuffer
+    TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings
 from deeploy.stdlib.layers import AddLayer
 from deeploy.stdlib.parsers import AddParser
@@ -45,12 +45,6 @@ class ChimeraStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-chimera_optimizer = TopologyOptimizer(
-    [
-        # JUNGVI: Nothing for now
-    ],
-    name = "ChimeraOptimizer")
-
 _include_list = [
     "uart.h",
     "DeeployChimeraMath.h",
@@ -65,7 +59,6 @@ class ChimeraHostEngine(DeploymentEngine):
 
 class ChimeraPlatform(DeploymentPlatform):
 
-    optimizer = chimera_optimizer
     default_channels_first = False
 
     def __init__(self,

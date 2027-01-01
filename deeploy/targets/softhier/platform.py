@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizer, TransientBuffer, VariableBuffer
+    TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings
 from deeploy.stdlib.layers import AddLayer
 from deeploy.stdlib.parsers import AddParser
@@ -91,7 +91,6 @@ class SoftHierStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-softhier_optimizer = TopologyOptimizer([], name = "SoftHierOptimizer")
 include_list = ["DeeploySoftHierMath.h", "flex_alloc_api.h"]
 
 
@@ -106,8 +105,6 @@ class SoftHierEngine(DeploymentEngine):
 
 
 class SoftHierPlatform(DeploymentPlatform):
-
-    optimizer = softhier_optimizer
 
     def __init__(self,
                  engines = None,

@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TransientBuffer, VariableBuffer
 from deeploy.data_types import Pointer, VoidType, pointer_class
 from deeploy.stdlib.bindings import basic_layer_norm_bindings, basic_pad1d_bindings, basic_pad2d_bindings, \
     basic_rq_integer_div_binding
@@ -151,22 +151,6 @@ class SnitchStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-snitch_optimizer = TopologyOptimizer([
-    SkipEmptyConcatPass(),
-    SkipUnityRequantPass(previous_op_regex = "Concat", num_inputs = 2),
-    SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
-    SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
-    RQSSplitPass(),
-    MergeTrueIntegerDivRequantShiftPass(),
-    IntegerDivRequantMergePass(),
-    iGELURequantMergePass(),
-    iHardswishRequantMergePass(),
-    MergeConstAddAndRequantPass(),
-    AddRequantMergePass(),
-    GEMMRequantMergePass(),
-],
-                                     name = "SnitchOptimizer")
-
 _include_list = [
     "snrt.h",
     "DeeploySnitchMath.h",
@@ -181,7 +165,6 @@ class SnitchClusterEngine(DeploymentEngine):
 
 class SnitchPlatform(DeploymentPlatform):
 
-    optimizer = snitch_optimizer
     default_channels_first = False
 
     def __init__(self,
@@ -195,7 +178,23 @@ class SnitchPlatform(DeploymentPlatform):
             engines = [SnitchClusterEngine("SnitchCluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return [
+            SkipEmptyConcatPass(),
+            SkipUnityRequantPass(previous_op_regex = "Concat", num_inputs = 2),
+            SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
+            SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
+            RQSSplitPass(),
+            MergeTrueIntegerDivRequantShiftPass(),
+            IntegerDivRequantMergePass(),
+            iGELURequantMergePass(),
+            iHardswishRequantMergePass(),
+            MergeConstAddAndRequantPass(),
+            AddRequantMergePass(),
+            GEMMRequantMergePass(),
+        ]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
         return [
             TransposeMatmulInputsPass(),
             NCHWtoNHWCPass(default_channels_first),

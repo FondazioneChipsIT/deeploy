@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_conv1d_bindings, basic_conv2d_bindings, \
     basic_debug_print_bindings, basic_div_bindings, basic_dw_conv1d_binding, basic_dw_conv2d_bindings, \
     basic_gather_bindings, basic_gelu_bindings, basic_layer_norm_bindings, basic_mul_bindings, basic_pad1d_bindings, \
@@ -164,25 +164,6 @@ class MemPoolStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-mempool_optimizer = TopologyOptimizer(
-    [
-        MemPoolFuseMHSAPass(num_heads = 8, bias = False, pre_soft_max_rq = True, integer_div = False),
-        MemPoolFuseMHSAPass(num_heads = 1, bias = False, pre_soft_max_rq = True, integer_div = False),
-        MemPoolFuseMHSAPass(num_heads = -1, bias = False, pre_soft_max_rq = True, integer_div = False),
-        MemPoolFuseMHSAPass(num_heads = -1, bias = True, pre_soft_max_rq = True, integer_div = False),
-        MemPoolSplitMHSAPass(),
-        iGELURequantMergePass(),
-        MatMulAddMergePass(),
-        SplitAddPass(),
-        MergeConstAddAndRequantPass(),
-        MemPoolMatMulRequantMergePass(),
-        MemPoolGEMMRequantMergePass(),
-        ExtractPaddingFromConvPass(),
-        ExtractPaddingFromPoolPass(),
-        # DebugPrintPass(r'.*[Mm]at[Mm]ul.*', position = 'after'),
-    ],
-    name = "MemPoolOptimizer")
-
 include_list = ["DeeployMath.h", "runtime.h", "synchronization.h"]
 
 
@@ -194,8 +175,6 @@ class MemPoolEngine(DeploymentEngine):
 
 class MemPoolPlatform(DeploymentPlatform):
 
-    optimizer = mempool_optimizer
-
     def __init__(self,
                  engines = None,
                  variable_buffer = MemPoolVariableBuffer,
@@ -206,7 +185,24 @@ class MemPoolPlatform(DeploymentPlatform):
             engines = [MemPoolEngine("MemPool")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return [
+            MemPoolFuseMHSAPass(num_heads = 8, bias = False, pre_soft_max_rq = True, integer_div = False),
+            MemPoolFuseMHSAPass(num_heads = 1, bias = False, pre_soft_max_rq = True, integer_div = False),
+            MemPoolFuseMHSAPass(num_heads = -1, bias = False, pre_soft_max_rq = True, integer_div = False),
+            MemPoolFuseMHSAPass(num_heads = -1, bias = True, pre_soft_max_rq = True, integer_div = False),
+            MemPoolSplitMHSAPass(),
+            iGELURequantMergePass(),
+            MatMulAddMergePass(),
+            SplitAddPass(),
+            MergeConstAddAndRequantPass(),
+            MemPoolMatMulRequantMergePass(),
+            MemPoolGEMMRequantMergePass(),
+            ExtractPaddingFromConvPass(),
+            ExtractPaddingFromPoolPass(),
+        ]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
         return [
             TransposeMatmulInputsPass(),
             NCHWtoNHWCPass(default_channels_first),

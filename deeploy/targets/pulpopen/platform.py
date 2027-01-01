@@ -6,7 +6,7 @@ import numpy as np
 import onnx_graphsurgeon as gs
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, \
-    StructBuffer, TopologyOptimizer, TransientBuffer, VariableBuffer
+    StructBuffer, TopologyOptimizationPass, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_gemm_bindings, basic_rq_integer_div_binding
 from deeploy.stdlib.layers import AddLayer, BatchNormalizationLayer, ConcatLayer, ConvLayer, ConvTransposeLayer, \
     GatherLayer, GELUGradLayer, GELULayer, GEMMLayer, LayerNormGradLayer, LayerNormLayer, MatMulLayer, MaxPoolLayer, \
@@ -239,27 +239,31 @@ class PULPStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-pulp_optimizer = TopologyOptimizer([
-    QuantPatternPass(),
-    DequantPatternPass(),
-    SkipEmptyConcatPass(),
-    SkipUnityRequantPass(previous_op_regex = "Concat", num_inputs = 2),
-    SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
-    SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
-    RQSSplitPass(),
-    MergeTrueIntegerDivRequantShiftPass(),
-    IntegerDivRequantMergePass(),
-    iGELURequantMergePass(),
-    iHardswishRequantMergePass(),
-    PULPConvRequantMergePass(),
-    MergeConstAddAndRequantPass(),
-    PULPGEMMRequantMergePass(),
-    PULPMatMulRequantMergePass(),
-    PULPAddRequantMergePass(),
-    RemoveEmptyConvBiasPass(),
-    RemoveOnlySingletonReduceMeanPass(),
-],
-                                   name = "PULPOptimizer")
+# TOFIX: a module function, not a PULPPlatform method, because
+# GAP9Platform uses the same passes but does not derive from
+# PULPPlatform.
+def pulp_optimization_passes() -> list[TopologyOptimizationPass]:
+    return [
+        QuantPatternPass(),
+        DequantPatternPass(),
+        SkipEmptyConcatPass(),
+        SkipUnityRequantPass(previous_op_regex = "Concat", num_inputs = 2),
+        SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
+        SkipUnityRequantPass(previous_op_regex = "Reshape|Transpose", num_inputs = 1),
+        RQSSplitPass(),
+        MergeTrueIntegerDivRequantShiftPass(),
+        IntegerDivRequantMergePass(),
+        iGELURequantMergePass(),
+        iHardswishRequantMergePass(),
+        PULPConvRequantMergePass(),
+        MergeConstAddAndRequantPass(),
+        PULPGEMMRequantMergePass(),
+        PULPMatMulRequantMergePass(),
+        PULPAddRequantMergePass(),
+        RemoveEmptyConvBiasPass(),
+        RemoveOnlySingletonReduceMeanPass(),
+    ]
+
 
 # SCHEREMO: stdint is included before pulp_nn_kernels.h because it is supposed to be included in there, but isn't...
 _include_list = [
@@ -282,7 +286,6 @@ class PULPClusterEngine(DeploymentEngine):
 
 class PULPPlatform(DeploymentPlatform):
 
-    optimizer = pulp_optimizer
     default_channels_first = False
     untiled_ops = ["add"]
 
@@ -295,6 +298,9 @@ class PULPPlatform(DeploymentPlatform):
         if engines is None:
             engines = [PULPClusterEngine("PULPCluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return pulp_optimization_passes()
 
     def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
         if node.op in self.untiled_ops:

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_debug_print_bindings, basic_div_bindings, \
     basic_gather_bindings, basic_gelu_bindings, basic_layer_norm_bindings, basic_mat_mul_bindings, basic_mul_bindings, \
     basic_pad1d_bindings, basic_pad2d_bindings, basic_reduce_mean_bindings, basic_reduce_sum_bindings, \
@@ -122,22 +122,6 @@ class CMSISStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-# ExtractPaddingFromConvPass(),ExtractPaddingFromPoolPass(),
-cmsis_optimizer = TopologyOptimizer(
-    [
-        IntegerDivRequantMergePass(),
-        iGELURequantMergePass(),
-        LinearAttentionAlignmentPass(),
-        MHSAAlignmentPass(),
-        MergeConstAddAndRequantPass(),
-        ConvRequantMergePass(),
-        GEMMRequantMergePass(),
-        MatMulRequantMergePass(),
-        # DebugPass("Conv", position='before'),
-        # DebugPass("Pad", position='after'),
-    ],
-    name = "CMSISOptimizer")
-
 include_list = ["arm_nnfunctions.h", "DeeployMath.h"]
 
 
@@ -149,7 +133,6 @@ class CMSISEngine(DeploymentEngine):
 
 class CMSISPlatform(DeploymentPlatform):
 
-    optimizer = cmsis_optimizer
     default_channels_first = False
 
     def __init__(self,
@@ -162,7 +145,19 @@ class CMSISPlatform(DeploymentPlatform):
             engines = [CMSISEngine("cmsis")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return [
+            IntegerDivRequantMergePass(),
+            iGELURequantMergePass(),
+            LinearAttentionAlignmentPass(),
+            MHSAAlignmentPass(),
+            MergeConstAddAndRequantPass(),
+            ConvRequantMergePass(),
+            GEMMRequantMergePass(),
+            MatMulRequantMergePass(),
+        ]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
         return [
             TransposeMatmulInputsPass(),
             NCHWtoNHWCPass(default_channels_first),

@@ -6,7 +6,7 @@
 # Author: Mohammad Hossein Nikkhah
 # Description:
 
-from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass
 from deeploy.stdlib.bindings import basic_add_bindings, basic_average_pool1d_bindings, basic_average_pool2d_bindings, \
     basic_batch_norm_bindings, basic_ceil_bindings, basic_clip_bindings, basic_concat_bindings, basic_conv1d_bindings, \
     basic_conv2d_bindings, basic_conv_transpose1d_bindings, basic_conv_transpose2d_bindings, \
@@ -182,21 +182,6 @@ class XHeepStructBuffer(ReferenceStructBuffer):
         super().__init__(name, struct_dict)
 
 
-xheep_optimizer = TopologyOptimizer(
-    [
-        QuantPatternPass(),
-        DequantPatternPass(),
-        iGELURequantMergePass(),
-        MatMulAddMergePass(),
-        MergeConstAddAndRequantPass(),
-        ExtractPaddingFromConvPass(),
-        ExtractPaddingFromPoolPass(),
-        RemoveEmptyConvBiasPass(),
-        RemoveOnlySingletonReduceMeanPass(),
-        # DebugPrintPass(r'.*[Mm]at[Mm]ul.*', position = 'after'),
-    ],
-    name = "XHeepOptimizer")
-
 ## TODO: move to crt code
 include_list = ["DeeployBasicMath.h", "csr.h"]
 init_code = """
@@ -216,8 +201,6 @@ class XHeepEngine(DeploymentEngine):
 
 class XHeepPlatform(DeploymentPlatform):
 
-    optimizer = xheep_optimizer
-
     def __init__(self,
                  engines = None,
                  variable_buffer = XHeepVariableBuffer,
@@ -228,7 +211,20 @@ class XHeepPlatform(DeploymentPlatform):
             engines = [XHeepEngine("XHeep")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return [
+            QuantPatternPass(),
+            DequantPatternPass(),
+            iGELURequantMergePass(),
+            MatMulAddMergePass(),
+            MergeConstAddAndRequantPass(),
+            ExtractPaddingFromConvPass(),
+            ExtractPaddingFromPoolPass(),
+            RemoveEmptyConvBiasPass(),
+            RemoveOnlySingletonReduceMeanPass(),
+        ]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
         return [
             TransposeMatmulInputsPass(),
             NCHWtoNHWCPass(default_channels_first),

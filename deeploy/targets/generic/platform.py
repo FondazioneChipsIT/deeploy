@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass
 from deeploy.stdlib.bindings import basic_add_bindings, basic_average_pool1d_bindings, basic_average_pool2d_bindings, \
     basic_batch_norm_bindings, basic_ceil_bindings, basic_clip_bindings, basic_col2_im_bindings, \
     basic_concat_bindings, basic_conv1d_bindings, basic_conv2d_bindings, basic_conv_transpose1d_bindings, \
@@ -185,22 +185,6 @@ generic_mapping = {
     # 'GlobalAveragePool': ConvLayer([DummyMapper]),
 }
 
-generic_optimizer = TopologyOptimizer(
-    [
-        QuantPatternPass(),
-        DequantPatternPass(),
-        iGELURequantMergePass(),
-        MatMulAddMergePass(),
-        MergeConstAddAndRequantPass(),
-        ExtractPaddingFromConvPass(),
-        ExtractPaddingFromPoolPass(),
-        RemoveEmptyConvBiasPass(),
-        RemoveOnlySingletonReduceMeanPass(),
-
-        # DebugPrintPass(r'.*[Mm]at[Mm]ul.*', position = 'after'),
-    ],
-    name = "GenericOptimizer")
-
 include_list = ["DeeployBasicMath.h"]
 
 
@@ -212,8 +196,6 @@ class GenericEngine(DeploymentEngine):
 
 class GenericPlatform(DeploymentPlatform):
 
-    optimizer = generic_optimizer
-
     def __init__(self,
                  engines = None,
                  variable_buffer = ReferenceVariableBuffer,
@@ -224,7 +206,20 @@ class GenericPlatform(DeploymentPlatform):
             engines = [GenericEngine("Generic")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
 
-    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return [
+            QuantPatternPass(),
+            DequantPatternPass(),
+            iGELURequantMergePass(),
+            MatMulAddMergePass(),
+            MergeConstAddAndRequantPass(),
+            ExtractPaddingFromConvPass(),
+            ExtractPaddingFromPoolPass(),
+            RemoveEmptyConvBiasPass(),
+            RemoveOnlySingletonReduceMeanPass(),
+        ]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
         return [
             TransposeMatmulInputsPass(),
             NCHWtoNHWCPass(default_channels_first),

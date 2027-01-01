@@ -2,17 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from deeploy import ConstantBuffer, NodeTemplate, TopologyOptimizer
+from deeploy import ConstantBuffer, NodeTemplate, TopologyOptimizationPass
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.neureka.engine import NeurekaEngine
 from deeploy.targets.neureka.templates.allocate_template import neureka_generic_global_init_template
 from deeploy.targets.pulpopen.platform import PULPClusterEngine, PULPPlatform, PULPStructBuffer, PULPTransientBuffer, \
-    PULPVariableBuffer, pulp_optimizer
-
-neureka_optimizer = TopologyOptimizer([
-    *pulp_optimizer.passes,
-    RequantizedGemmToPwPass(),
-], name = "NeurekaOptimizer")
+    PULPVariableBuffer
 
 
 class NeurekaConstantBuffer(ConstantBuffer):
@@ -29,8 +24,6 @@ class NeurekaConstantBuffer(ConstantBuffer):
 
 class NeurekaPlatform(PULPPlatform):
 
-    optimizer = neureka_optimizer
-
     def __init__(self,
                  engines = None,
                  variable_buffer = PULPVariableBuffer,
@@ -40,3 +33,6 @@ class NeurekaPlatform(PULPPlatform):
         if engines is None:
             engines = [NeurekaEngine("Neureka"), PULPClusterEngine("PULPCluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return super().optimization_passes() + [RequantizedGemmToPwPass()]

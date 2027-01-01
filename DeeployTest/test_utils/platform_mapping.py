@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
+from deeploy import DeploymentPlatform, NetworkDeployer
 from deeploy.data_types import Pointer
 from deeploy.targets.chimera.platform import ChimeraPlatform
 from deeploy.targets.cortexm.platform import CMSISPlatform
@@ -92,7 +92,6 @@ def map_platform(platform_name: str) -> tuple[DeploymentPlatform, bool]:
 def map_deployer(platform: DeploymentPlatform,
                  graph: gs.Graph,
                  input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer | None = None,
                  scheduler: Callable | None = None,
                  name: str | None = None,
                  default_channels_first: bool | None = None,
@@ -126,7 +125,6 @@ def map_deployer(platform: DeploymentPlatform,
     return deployer_cls(graph,
                         platform,
                         input_types,
-                        lowering_optimizer,
                         scheduler,
                         name = name,
                         default_channels_first = default_channels_first,

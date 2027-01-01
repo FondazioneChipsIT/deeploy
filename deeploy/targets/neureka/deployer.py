@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import onnx_graphsurgeon as gs
 
-from deeploy import DeploymentPlatform, TopologyOptimizer
+from deeploy import DeploymentPlatform
 from deeploy.data_types import Pointer
 from deeploy.targets.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
     NeurekaNCHWtoNHWCPass, NeurekaOptimizationPass
@@ -20,14 +20,13 @@ class NeurekaDeployer(PULPDeployer):
                  graph: gs.Graph,
                  deployment_platform: DeploymentPlatform,
                  input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer | None = None,
                  scheduler: Callable = lambda graph: list(graph.nodes),
                  name: str = 'DeeployNetwork',
                  default_channels_first: bool | None = None,
                  deeploy_state_dir: str = "DeeployStateDir",
                  input_offsets: dict[str, int] | None = None):
-        super().__init__(graph, deployment_platform, input_types, lowering_optimizer, scheduler, name,
-                         default_channels_first, deeploy_state_dir, input_offsets)
+        super().__init__(graph, deployment_platform, input_types, scheduler, name, default_channels_first,
+                         deeploy_state_dir, input_offsets)
 
         engine_name = self.platform.engines[0].name
         for idx in range(len(self.lowering_optimizer.passes)):

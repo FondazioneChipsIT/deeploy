@@ -4,8 +4,8 @@
 
 import numpy as np
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, TransientBuffer, \
-    VariableBuffer
+from deeploy import ConstantBuffer, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
+    TopologyOptimizationPass, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_gemm_bindings, basic_pad1d_bindings, basic_pad2d_bindings, \
     basic_rq_integer_div_binding
 from deeploy.stdlib.layers import AddLayer, ConcatLayer, ConvLayer, GatherLayer, GELULayer, GEMMLayer, LayerNormLayer, \
@@ -42,7 +42,7 @@ from deeploy.targets.pulpopen.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
 from deeploy.targets.pulpopen.parsers import PULPConv1DParser, PULPConv2DParser, PULPDWConv1DParser, \
     PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, PULPMatrixVecParser, \
     PULPPWConv2DParser, PULPStemConv2DParser, PULPTallGEMMParser
-from deeploy.targets.pulpopen.platform import PULPClusterEngine, pulp_optimizer
+from deeploy.targets.pulpopen.platform import PULPClusterEngine, pulp_optimization_passes
 
 # Create GAP9-specific NodeMappers
 gap9_rq_add_mapper = NodeMapper(RQAddParser(), gap9_rq_add_tiling_ready_bindings)
@@ -266,7 +266,6 @@ class GAP9ClusterEngine(PULPClusterEngine):
 
 class GAP9Platform(DeploymentPlatform):
 
-    optimizer = pulp_optimizer
     default_channels_first = False
 
     def __init__(self,
@@ -278,3 +277,6 @@ class GAP9Platform(DeploymentPlatform):
         if engines is None:
             engines = [GAP9ClusterEngine("GAP9Cluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def optimization_passes(self) -> list[TopologyOptimizationPass]:
+        return pulp_optimization_passes()

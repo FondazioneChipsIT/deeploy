@@ -13,7 +13,7 @@ from collections.abc import Callable
 import numpy as np
 import onnx_graphsurgeon as gs
 
-from deeploy import ConstantBuffer, DeploymentPlatform, NetworkDeployer, NodeTemplate, TopologyOptimizer, VariableBuffer
+from deeploy import ConstantBuffer, DeploymentPlatform, NetworkDeployer, NodeTemplate, VariableBuffer
 from deeploy.data_types import Pointer
 from deeploy.targets.gap9.bindings import gap9_cluster_transformer, gap9_simple_transformer, gap9_transformer
 from deeploy.targets.pulpopen.deployer import PULPDeployer
@@ -45,7 +45,6 @@ class GAP9Deployer(PULPDeployer):
                  graph: gs.Graph,
                  deployment_platform: DeploymentPlatform,
                  input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer | None = None,
                  scheduler: Callable = lambda x: x,
                  name: str = 'DeeployNetwork',
                  default_channels_first: bool | None = None,
@@ -54,7 +53,6 @@ class GAP9Deployer(PULPDeployer):
         super().__init__(graph,
                          deployment_platform,
                          input_types,
-                         lowering_optimizer,
                          scheduler,
                          name,
                          default_channels_first = default_channels_first,

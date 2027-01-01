@@ -5,7 +5,7 @@
 import onnx_graphsurgeon as gs
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NetworkContext, NodeMapper, NodeTemplate, \
-    StructBuffer, TopologyOptimizer, TransientBuffer, VariableBuffer
+    StructBuffer, TransientBuffer, VariableBuffer
 from deeploy.stdlib.layers import AddLayer
 from deeploy.stdlib.parsers import AddParser
 from deeploy.stdlib.templates import allocate_template, free_template
@@ -50,10 +50,6 @@ class XDNA2StructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-# No topology optimization passes needed for the initial Add-only platform.
-xdna2_optimizer = TopologyOptimizer([], name = "XDNA2Optimizer")
-
-
 class XDNA2Engine(DeploymentEngine):
 
     def __init__(self,
@@ -87,7 +83,6 @@ class XDNA2AIECoreEngine(DeploymentEngine):
 
 class XDNA2Platform(DeploymentPlatform):
 
-    optimizer = xdna2_optimizer
     default_channels_first = False
 
     def __init__(self,
