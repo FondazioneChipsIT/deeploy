@@ -16,10 +16,8 @@ from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \
-    PatternMemoryConstraints, TensorMemoryConstraint, TileConstraint, TilingSchedule, TilingSolution, \
+    PatternMemoryConstraints, TensorMemoryConstraint, TileConstraint, Tiler, TilingSchedule, TilingSolution, \
     VariableReplacementScheme
-
-from .tiling_utils import DBOnlyL3Tiler, DBTiler, SBTiler
 
 memcpy_template = NodeTemplate("""
 memcpy((void *)${dest}, (void *)${src}, ${size});
@@ -304,12 +302,9 @@ def setup_pulp_deployer(default_memory: str, target_memory: str, graph: gs.Graph
 
     if doublebuffer:
         assert default_memory in ["L3", "L2"]
-        if default_memory == "L3":
-            deployer.tiler = DBOnlyL3Tiler(memory_hierarchy)
-        else:
-            deployer.tiler = DBTiler(memory_hierarchy)
-    else:
-        deployer.tiler = SBTiler(memory_hierarchy)
+    deployer.tiler = Tiler(memory_hierarchy,
+                           double_buffering = doublebuffer,
+                           single_buffer_levels = ("L1",) if default_memory == "L3" else ())
 
     return deployer
 
@@ -344,10 +339,7 @@ def setup_snitch_deployer(default_memory: str, target_memory: str, graph: gs.Gra
     ]
 
     assert default_memory == "L2"
-    if doublebuffer:
-        deployer.tiler = DBTiler(memory_hierarchy)
-    else:
-        deployer.tiler = SBTiler(memory_hierarchy)
+    deployer.tiler = Tiler(memory_hierarchy, double_buffering = doublebuffer)
 
     return deployer
 

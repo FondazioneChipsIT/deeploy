@@ -16,7 +16,6 @@ from test_utils.code_generate import generate_test_network
 from test_utils.graph_debug import generate_debug_config
 from test_utils.platform_mapping import map_deployer, map_platform
 from test_utils.testRunner import TestGeneratorArgumentParser
-from test_utils.tiling_utils import DBOnlyL3Tiler, DBTiler, SBTiler
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import CodeGenVerbosity, NetworkDeployer, ONNXLayer
@@ -24,6 +23,7 @@ from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryHierarchy, MemoryLevel
 from deeploy.targets.neureka.optimization_passes.memory_level_annotation_passes import AnnotateNeurekaWeightMemoryLevel
 from deeploy.targets.pulpopen.platform import PULPClusterEngine
+from deeploy.tiling import Tiler
 
 
 # Mock of the Global Scheduler's inteface
@@ -111,13 +111,11 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
 
     if args.doublebuffer:
         assert args.defaultMemLevel in ["L3", "L2"]
-        if args.defaultMemLevel == "L3":
-            tiler_cls = DBOnlyL3Tiler
-        else:
-            tiler_cls = DBTiler
-    else:
-        tiler_cls = SBTiler
-    deployer.tiler = tiler_cls(memory_hierarchy, test_name = test_identifier, work_dir = args.dumpdir)
+    deployer.tiler = Tiler(memory_hierarchy,
+                           test_name = test_identifier,
+                           work_dir = args.dumpdir,
+                           double_buffering = args.doublebuffer,
+                           single_buffer_levels = ("L1",) if args.defaultMemLevel == "L3" else ())
 
     deployer.tiler.visualize_memory_alloc = args.plotMemAlloc
     deployer.tiler.memory_alloc_strategy = args.memAllocStrategy

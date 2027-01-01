@@ -75,6 +75,11 @@ class Tiler():
         Strategy for memory allocation.
     search_strategy : {"min", "max", "random-max"}
         Search strategy for constraint solving.
+    double_buffering : bool
+        Whether tiled tensors keep two copies at each memory level, so
+        transfers overlap compute.
+    single_buffer_levels : tuple[str, ...]
+        Memory levels that keep one copy even with double buffering.
 
     Examples
     --------
@@ -95,7 +100,12 @@ class Tiler():
     _MINIMALLOC_OUTPUT_FILENAME = "output_minimalloc"
 
     # Initialize with the list of TemplateTCFbinding
-    def __init__(self, memory_hierarchy: MemoryHierarchy, test_name: str | None = None, work_dir: str | None = None):
+    def __init__(self,
+                 memory_hierarchy: MemoryHierarchy,
+                 test_name: str | None = None,
+                 work_dir: str | None = None,
+                 double_buffering: bool = True,
+                 single_buffer_levels: tuple[str, ...] = ()):
         """Initialize the Tiler with a memory hierarchy.
 
         Parameters
@@ -106,9 +116,17 @@ class Tiler():
             Optional name for the test case, used for file naming. Defaults to None.
         work_dir : Optional[str], optional
             Optional working directory for temporary files. Defaults to None.
+        double_buffering : bool, optional
+            Whether tiled tensors keep two copies at each memory level.
+            Defaults to True.
+        single_buffer_levels : tuple[str, ...], optional
+            Memory levels that keep one copy even with double buffering.
+            Defaults to none.
         """
 
         self.memory_hierarchy = memory_hierarchy
+        self.double_buffering = double_buffering
+        self.single_buffer_levels = single_buffer_levels
         self.tiler_model: TilerModel | None = None
         self.inner_memory_scheduler = self.memory_scheduler_class("_inner", tile_scheduler = True)
         self.outer_memory_scheduler = self.memory_scheduler_class("_outer", tile_scheduler = False)
@@ -641,34 +659,27 @@ class Tiler():
 
         return ctxt
 
-    # SCHEREMO: Return a integer factor or IntVar variable for the multi Buffer coefficient given the tiling path, hop and tensorName.
-    def multi_buffer_strategy(self, tiler_model: TilerModel, ctxt: NetworkContext, pattern: SubGraph, path: list[str],
-                              hop: str, tensor_name: str) -> int | IntVar:
+    def multi_buffer_strategy(self, ctxt: NetworkContext, hop: str, tensor_name: str) -> int:
         """Determine multi-buffering coefficient for a tensor in the tiling strategy.
 
-        Computes the buffering factor (e.g., double buffering = 2) for a given tensor
-        based on its type and usage pattern in the computation graph. This coefficient
-        is used to determine how many copies of the tensor should be kept in memory.
+        Gives how many copies of a tiled tensor a memory level keeps
+        (e.g., double buffering = 2).
 
         Parameters
         ----------
-        tiler_model : TilerModel, (unused)
-            The constraint solver model.
         ctxt : NetworkContext
             Network context containing buffer information.
-        pattern : SubGraph, (unused)
-            The computation pattern being analyzed.
-        path : List[str], (unused)
-            Memory hierarchy path for the tensor.
-        hop : str, (unused)
-            Current memory level in the path.
+        hop : str
+            Memory level the tensor is copied to.
         tensor_name : str
             Name of the tensor to analyze.
 
         Returns
         -------
-        Union[int, IntVar]
-            Buffering coefficient (typically 1 for transient buffers, 2 for others).
+        int
+            1 without double buffering, at a level in
+            ``single_buffer_levels`` or for a transient buffer; 2
+            otherwise.
 
         Notes
         -----
@@ -676,26 +687,13 @@ class Tiler():
         by maintaining multiple copies of buffers at different memory levels.
         """
 
-        var_buffer = ctxt.lookup(tensor_name)
+        if not self.double_buffering or hop in self.single_buffer_levels:
+            return 1
 
-        general_coeff = 2
+        if isinstance(ctxt.lookup(tensor_name), TransientBuffer):
+            return 1
 
-        if isinstance(var_buffer, TransientBuffer):
-            coefficient = 1
-        elif isinstance(var_buffer, ConstantBuffer):
-            coefficient = general_coeff
-        else:
-            coefficient = general_coeff
-
-        # if tensorName == pattern[-1].outputs[0].name:
-        #     maxVal = (np.prod(varBuffer.shape) // (coefficient)).item()
-        #     numElt = tilerModel.getTensorNumberOfEltVar(tensorName)
-        #     constr = numElt <= maxVal
-
-        #     if (constr != True):
-        #         tilerModel.addConstraint(constr)
-
-        return coefficient
+        return 2
 
     # SCHEREMO: Given a PatternMemoryConstraints object, propagate the IOBuffer freeing strategy.
     # Input: Single-buffered Liveness analysis of the input/output IO buffers that should be tiled
@@ -1230,9 +1228,8 @@ class Tiler():
 
         return inplace_tensor_constraints, constant_buffer_constraint
 
-    def _generate_tile_path(self, tiler_model: TilerModel, ctxt: NetworkContext,
-                            tensor_memory_constraint: TensorMemoryConstraint,
-                            pattern: SubGraph) -> TensorMemoryConstraint:
+    def _generate_tile_path(self, ctxt: NetworkContext,
+                            tensor_memory_constraint: TensorMemoryConstraint) -> TensorMemoryConstraint:
         """Generate tiling path for a tensor across memory hierarchy levels.
 
         Creates memory constraints for a tensor that needs to move between
@@ -1240,14 +1237,10 @@ class Tiler():
 
         Parameters
         ----------
-        tiler_model : TilerModel
-            The constraint model.
         ctxt : NetworkContext
             Network context containing buffer information.
         tensor_memory_constraint : TensorMemoryConstraint
             Original tensor memory constraint with multiple levels.
-        pattern : SubGraph
-            The computation pattern using this tensor.
 
         Returns
         -------
@@ -1286,7 +1279,7 @@ class Tiler():
         return_tensor_constraint.add_memory_constraint(base)
 
         for hop in required_hops:
-            factor = self.multi_buffer_strategy(tiler_model, ctxt, pattern, path, hop, tensor_name)
+            factor = self.multi_buffer_strategy(ctxt, hop, tensor_name)
             assert factor >= 1 and isinstance(factor, int), "Invalid factor!"
 
             mem_constraint = MemoryConstraint(hop, end.size)
@@ -1295,9 +1288,8 @@ class Tiler():
 
         return return_tensor_constraint
 
-    def _generate_intermediate_tiling_steps(self, tiler_model: TilerModel, ctxt: NetworkContext,
-                                            source_step: NodeMemoryConstraint, destination_step: NodeMemoryConstraint,
-                                            pattern: SubGraph) -> NodeMemoryConstraint:
+    def _generate_intermediate_tiling_steps(self, ctxt: NetworkContext, source_step: NodeMemoryConstraint,
+                                            destination_step: NodeMemoryConstraint) -> NodeMemoryConstraint:
         """Generate intermediate tiling steps between source and destination constraints.
 
         Creates tiling constraints for tensors that need to move between different
@@ -1305,16 +1297,12 @@ class Tiler():
 
         Parameters
         ----------
-        tiler_model : TilerModel
-            The constraint model.
         ctxt : NetworkContext
             Network context containing buffer information.
         source_step : NodeMemoryConstraint
             Memory constraints for the source step.
         destination_step : NodeMemoryConstraint
             Memory constraints for the destination step.
-        pattern : SubGraph
-            The computation pattern being analyzed.
 
         Returns
         -------
@@ -1335,7 +1323,7 @@ class Tiler():
         ]
 
         for tile_tensor in tile_tensor_constraints:
-            tiled_tensor = self._generate_tile_path(tiler_model, ctxt, tile_tensor, pattern)
+            tiled_tensor = self._generate_tile_path(ctxt, tile_tensor)
             io_dir = merged_step.get_io(tile_tensor.tensor_name)
             tile_constraint_step.add_tensor_constraint(tiled_tensor, io_dir)
 
@@ -1393,9 +1381,8 @@ class Tiler():
             tile_constraint = PatternMemoryConstraints()
 
             for destination_constraint_step in destination_constraint.node_constraints:
-                tile_constraint_step = self._generate_intermediate_tiling_steps(tiler_model, ctxt, source_pattern_step,
-                                                                                destination_constraint_step,
-                                                                                schedule[idx])
+                tile_constraint_step = self._generate_intermediate_tiling_steps(ctxt, source_pattern_step,
+                                                                                destination_constraint_step)
                 tile_constraint.add_constraint(tile_constraint_step)
 
             propagated_tile_constraint = self.propagate_io_buffer_strategy(tile_constraint, schedule[idx], ctxt)
