@@ -100,17 +100,6 @@ class NodeTemplate():
                                                                          OperatorRepresentation]]]] = {}
         self.sub_template_generators = {}
 
-    def internal_size(self) -> int:
-        """Return the byte size of internal memory buffers used by this template
-
-        Returns
-        -------
-        int
-            byte size of all transient internal buffers
-
-        """
-        return 0
-
     # Override this. Used to hoist optional structs, constants and so on to the GLOBAL context for specialized kernels
     def align_to_context(self, ctxt: NetworkContext,
                          op_repr: OperatorRepresentation) -> tuple[NetworkContext, OperatorRepresentation, list[str]]:
