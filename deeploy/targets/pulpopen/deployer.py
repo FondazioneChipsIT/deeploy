@@ -30,10 +30,10 @@ class PULPDeployer(NetworkDeployer):
                  graph: gs.Graph,
                  deployment_platform: DeploymentPlatform,
                  input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer,
+                 lowering_optimizer: TopologyOptimizer | None = None,
                  scheduler: Callable = lambda x: x,
                  name: str = 'DeeployNetwork',
-                 default_channels_first = False,
+                 default_channels_first: bool | None = None,
                  deeploy_state_dir: str = "DeeployStateDir",
                  input_offsets: dict[str, int] | None = None):
         super().__init__(graph,

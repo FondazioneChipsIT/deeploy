@@ -87,6 +87,9 @@ class XDNA2AIECoreEngine(DeploymentEngine):
 
 class XDNA2Platform(DeploymentPlatform):
 
+    optimizer = xdna2_optimizer
+    default_channels_first = False
+
     def __init__(self,
                  engines = None,
                  variable_buffer = XDNA2VariableBuffer,

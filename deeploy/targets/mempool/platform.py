@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_conv1d_bindings, basic_conv2d_bindings, \
     basic_debug_print_bindings, basic_div_bindings, basic_dw_conv1d_binding, basic_dw_conv2d_bindings, \
     basic_gather_bindings, basic_gelu_bindings, basic_layer_norm_bindings, basic_mul_bindings, basic_pad1d_bindings, \
@@ -21,8 +21,9 @@ from deeploy.stdlib.parsers import AddParser, DebugParser, DummyParser, FlattenP
     GenericMaxPool2DParser, IntegerDivParser, ITAMaxParser, MatMulParser, MulParser, Pad1DParser, Pad2DParser, \
     ReduceMeanParser, ReduceSumParser, RequantShiftParser, ReshapeParser, RQGEMMParser, RQIntegerDivParser, \
     RQMatMulParser, RQSiGELUParser, SliceParser, TransposeParser, UnsqueezeParser, iLayerNormParser, iSoftmaxParser
-from deeploy.stdlib.passes import ExtractPaddingFromConvPass, ExtractPaddingFromPoolPass, MatMulAddMergePass, \
-    MergeConstAddAndRequantPass, SplitAddPass, iGELURequantMergePass
+from deeploy.stdlib.passes import DebugPrintMergePass, ExtractPaddingFromConvPass, ExtractPaddingFromPoolPass, \
+    MatMulAddMergePass, MergeConstAddAndRequantPass, NCHWtoNHWCPass, SplitAddPass, TransposeConstOptPass, \
+    TransposeMatmulInputsPass, TransposeMergePass, iGELURequantMergePass
 from deeploy.targets.mempool.bindings import mempool_conv1d_8_8_32_binding, mempool_conv2d_8_8_32_binding, \
     mempool_dw_conv1d_8_8_32_binding, mempool_dw_conv2d_8_8_32_binding, mempool_gemm_binding_8_8_32_32, \
     mempool_ita_softmax_binding_8_8, mempool_mat_mul_8_8_32_binding, mempool_max_pool2d_8_8_binding, \
@@ -193,6 +194,8 @@ class MemPoolEngine(DeploymentEngine):
 
 class MemPoolPlatform(DeploymentPlatform):
 
+    optimizer = mempool_optimizer
+
     def __init__(self,
                  engines = None,
                  variable_buffer = MemPoolVariableBuffer,
@@ -202,3 +205,12 @@ class MemPoolPlatform(DeploymentPlatform):
         if engines is None:
             engines = [MemPoolEngine("MemPool")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [
+            TransposeMatmulInputsPass(),
+            NCHWtoNHWCPass(default_channels_first),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            DebugPrintMergePass()
+        ]

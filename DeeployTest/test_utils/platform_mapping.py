@@ -8,30 +8,31 @@ import onnx_graphsurgeon as gs
 
 from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
 from deeploy.data_types import Pointer
-from deeploy.targets.chimera.deployer import ChimeraDeployer
-from deeploy.targets.chimera.platform import ChimeraPlatform, chimera_optimizer
-from deeploy.targets.cortexm.deployer import CMSISDeployer
-from deeploy.targets.cortexm.platform import CMSISPlatform, cmsis_optimizer
+from deeploy.targets.chimera.platform import ChimeraPlatform
+from deeploy.targets.cortexm.platform import CMSISPlatform
 from deeploy.targets.gap9.deployer import GAP9Deployer
 from deeploy.targets.gap9.platform import GAP9Platform
-from deeploy.targets.generic.deployer import GenericDeployer
-from deeploy.targets.generic.platform import GenericPlatform, generic_optimizer
-from deeploy.targets.mempool.deployer import MemPoolDeployer
-from deeploy.targets.mempool.platform import MemPoolPlatform, mempool_optimizer
+from deeploy.targets.generic.platform import GenericPlatform
+from deeploy.targets.mempool.platform import MemPoolPlatform
 from deeploy.targets.neureka.deployer import NeurekaDeployer
-from deeploy.targets.neureka.platform import NeurekaPlatform, neureka_optimizer
+from deeploy.targets.neureka.platform import NeurekaPlatform
 from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
-from deeploy.targets.snitch.deployer import SnitchDeployer
-from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
-from deeploy.targets.softhier.deployer import SoftHierDeployer
-from deeploy.targets.softhier.platform import SoftHierPlatform, softhier_optimizer
-from deeploy.targets.xheep.deployer import XHeepDeployer
-from deeploy.targets.xheep.platform import XHeepPlatform, xheep_optimizer
+from deeploy.targets.pulpopen.platform import PULPPlatform
+from deeploy.targets.snitch.platform import SnitchPlatform
+from deeploy.targets.softhier.platform import SoftHierPlatform
+from deeploy.targets.xheep.platform import XHeepPlatform
 
 _SIGNPROP_PLATFORMS = ["Apollo3", "Apollo4", "QEMU-ARM", "Generic", "MemPool", "SoftHier", "Xheep"]
 _NONSIGNPROP_PLATFORMS = ["Siracusa", "Siracusa_w_neureka", "PULPOpen", "Snitch", "Chimera", "GAP9", "XDNA2"]
 _PLATFORMS = _SIGNPROP_PLATFORMS + _NONSIGNPROP_PLATFORMS
+
+_DEPLOYERS = [
+    (NeurekaPlatform, NeurekaDeployer),
+    (GAP9Platform, GAP9Deployer),
+    (PULPPlatform, PULPDeployer),
+    ((CMSISPlatform, ChimeraPlatform, GenericPlatform, MemPoolPlatform, SnitchPlatform, SoftHierPlatform,
+      XHeepPlatform), NetworkDeployer),
+]
 
 
 def default_scheduler(graph: gs.Graph):
@@ -107,203 +108,27 @@ def map_deployer(platform: DeploymentPlatform,
     if name is None:
         name = "DeeployNetwork"
 
-    if isinstance(platform, CMSISPlatform):
+    deployer_cls = next((deployer for platform_cls, deployer in _DEPLOYERS if isinstance(platform, platform_cls)), None)
 
-        if lowering_optimizer is None:
-            lowering_optimizer = cmsis_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = CMSISDeployer(graph,
-                                 platform,
-                                 input_types,
-                                 lowering_optimizer,
-                                 scheduler,
-                                 name = name,
-                                 default_channels_first = default_channels_first,
-                                 deeploy_state_dir = deeploy_state_dir,
-                                 input_offsets = input_offsets)
-
-    elif isinstance(platform, MemPoolPlatform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = mempool_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = True
-
-        deployer = MemPoolDeployer(graph,
-                                   platform,
-                                   input_types,
-                                   lowering_optimizer,
-                                   scheduler,
-                                   name = name,
-                                   default_channels_first = default_channels_first,
-                                   deeploy_state_dir = deeploy_state_dir,
-                                   input_offsets = input_offsets)
-
-    elif isinstance(platform, SoftHierPlatform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = softhier_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = True
-
-        deployer = SoftHierDeployer(graph,
-                                    platform,
-                                    input_types,
-                                    lowering_optimizer,
-                                    scheduler,
-                                    name = name,
-                                    default_channels_first = default_channels_first,
-                                    deeploy_state_dir = deeploy_state_dir,
-                                    input_offsets = input_offsets)
-
-    elif isinstance(platform, (GenericPlatform)):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = generic_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = True
-
-        deployer = GenericDeployer(graph,
-                                   platform,
-                                   input_types,
-                                   lowering_optimizer,
-                                   scheduler,
-                                   name = name,
-                                   default_channels_first = default_channels_first,
-                                   deeploy_state_dir = deeploy_state_dir,
-                                   input_offsets = input_offsets)
-
-    elif isinstance(platform, XHeepPlatform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = xheep_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = True
-
-        deployer = XHeepDeployer(graph,
-                                 platform,
-                                 input_types,
-                                 lowering_optimizer,
-                                 scheduler,
-                                 name = name,
-                                 default_channels_first = default_channels_first,
-                                 deeploy_state_dir = deeploy_state_dir,
-                                 input_offsets = input_offsets)
-
-    elif isinstance(platform, NeurekaPlatform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = neureka_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = NeurekaDeployer(graph,
-                                   platform,
-                                   input_types,
-                                   lowering_optimizer,
-                                   scheduler,
-                                   name = name,
-                                   default_channels_first = default_channels_first,
-                                   deeploy_state_dir = deeploy_state_dir)
-
-    elif isinstance(platform, GAP9Platform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = pulp_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = GAP9Deployer(graph,
-                                platform,
-                                input_types,
-                                lowering_optimizer,
-                                scheduler,
-                                name = name,
-                                default_channels_first = default_channels_first,
-                                deeploy_state_dir = deeploy_state_dir)
-
-    elif isinstance(platform, PULPPlatform):
-
-        if lowering_optimizer is None:
-            lowering_optimizer = pulp_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = PULPDeployer(graph,
-                                platform,
-                                input_types,
-                                lowering_optimizer,
-                                scheduler,
-                                name = name,
-                                default_channels_first = default_channels_first,
-                                deeploy_state_dir = deeploy_state_dir)
-
-    elif isinstance(platform, (SnitchPlatform)):
-        if lowering_optimizer is None:
-            lowering_optimizer = snitch_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = SnitchDeployer(graph,
-                                  platform,
-                                  input_types,
-                                  lowering_optimizer,
-                                  scheduler,
-                                  name = name,
-                                  default_channels_first = default_channels_first,
-                                  deeploy_state_dir = deeploy_state_dir)
-
-    elif isinstance(platform, (ChimeraPlatform)):
-        if lowering_optimizer is None:
-            lowering_optimizer = chimera_optimizer
-
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = ChimeraDeployer(graph,
-                                   platform,
-                                   input_types,
-                                   lowering_optimizer,
-                                   scheduler,
-                                   name = name,
-                                   default_channels_first = default_channels_first,
-                                   deeploy_state_dir = deeploy_state_dir)
-
-    else:
+    if deployer_cls is None:
         # Lazy-import XDNA2 to avoid requiring mlir-aie on non-XDNA2 platforms
         try:
             from deeploy.targets.xdna2.deployer import XDNA2Deployer
-            from deeploy.targets.xdna2.platform import XDNA2Platform, xdna2_optimizer
+            from deeploy.targets.xdna2.platform import XDNA2Platform
         except ImportError:
             raise RuntimeError(f"Deployer for platform {platform} is not implemented")
 
         if not isinstance(platform, XDNA2Platform):
             raise RuntimeError(f"Deployer for platform {platform} is not implemented")
 
-        if lowering_optimizer is None:
-            lowering_optimizer = xdna2_optimizer
+        deployer_cls = XDNA2Deployer
 
-        if default_channels_first is None:
-            default_channels_first = False
-
-        deployer = XDNA2Deployer(graph,
-                                 platform,
-                                 input_types,
-                                 lowering_optimizer,
-                                 scheduler,
-                                 name = name,
-                                 default_channels_first = default_channels_first,
-                                 deeploy_state_dir = deeploy_state_dir)
-
-    return deployer
+    return deployer_cls(graph,
+                        platform,
+                        input_types,
+                        lowering_optimizer,
+                        scheduler,
+                        name = name,
+                        default_channels_first = default_channels_first,
+                        deeploy_state_dir = deeploy_state_dir,
+                        input_offsets = input_offsets)

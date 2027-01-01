@@ -5,7 +5,7 @@
 import numpy as np
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
 from deeploy.data_types import Pointer, VoidType, pointer_class
 from deeploy.stdlib.bindings import basic_layer_norm_bindings, basic_pad1d_bindings, basic_pad2d_bindings, \
     basic_rq_integer_div_binding
@@ -16,8 +16,10 @@ from deeploy.stdlib.parsers import ConcatParser, GatherParser, MatMulParser, Pad
     RQAddParser, RQIntegerDivParser, SoftmaxParser, TransposeParser, UnsqueezeParser, iLayerNormParser, iNoNormParser, \
     iSoftmaxParser
 from deeploy.stdlib.passes import AddRequantMergePass, GEMMRequantMergePass, IntegerDivRequantMergePass, \
-    MergeConstAddAndRequantPass, MergeTrueIntegerDivRequantShiftPass, RQSSplitPass, SkipEmptyConcatPass, \
-    SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
+    MergeConstAddAndRequantPass, MergeTrueIntegerDivRequantShiftPass, NCHWtoNHWCPass, RemoveGlobalOutputReshapePass, \
+    ReshapeConstOptPass, RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, TransposeConstOptPass, \
+    TransposeMatmulInputsPass, TransposeMergePass, TransposeSplitPass, iGELURequantMergePass, \
+    iHardswishRequantMergePass
 from deeploy.stdlib.templates import allocate_template as basic_allocate_template
 from deeploy.targets.snitch.parsers import SnitchAddParser, SnitchDivParser, SnitchGEMMParser, SnitchHardSwishParser, \
     SnitchMulParser, SnitchRMSNormParser, SnitchRQGEMMParser
@@ -179,6 +181,9 @@ class SnitchClusterEngine(DeploymentEngine):
 
 class SnitchPlatform(DeploymentPlatform):
 
+    optimizer = snitch_optimizer
+    default_channels_first = False
+
     def __init__(self,
                  engines = None,
                  variable_buffer = SnitchVariableBuffer,
@@ -189,3 +194,14 @@ class SnitchPlatform(DeploymentPlatform):
         if engines is None:
             engines = [SnitchClusterEngine("SnitchCluster")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [
+            TransposeMatmulInputsPass(),
+            NCHWtoNHWCPass(default_channels_first),
+            TransposeSplitPass(),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            ReshapeConstOptPass(),
+            RemoveGlobalOutputReshapePass(),
+        ]

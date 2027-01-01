@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from deeploy import ConstantBuffer, DeploymentEngine, DeploymentPlatform, NodeMapper, NodeTemplate, StructBuffer, \
-    TopologyOptimizer, TransientBuffer, VariableBuffer
+    TopologyOptimizationPass, TopologyOptimizer, TransientBuffer, VariableBuffer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_debug_print_bindings, basic_div_bindings, \
     basic_gather_bindings, basic_gelu_bindings, basic_layer_norm_bindings, basic_mat_mul_bindings, basic_mul_bindings, \
     basic_pad1d_bindings, basic_pad2d_bindings, basic_reduce_mean_bindings, basic_reduce_sum_bindings, \
@@ -17,7 +17,8 @@ from deeploy.stdlib.parsers import AddParser, DebugParser, DummyParser, FlattenP
     IntegerDivParser, MatMulParser, MulParser, Pad1DParser, Pad2DParser, ReduceMeanParser, ReduceSumParser, \
     RequantShiftParser, ReshapeParser, RQIntegerDivParser, RQSiGELUParser, SliceParser, TransposeParser, \
     UnsqueezeParser, iLayerNormParser, iSoftmaxParser
-from deeploy.stdlib.passes import IntegerDivRequantMergePass, MergeConstAddAndRequantPass, iGELURequantMergePass
+from deeploy.stdlib.passes import DebugPrintMergePass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
+    NCHWtoNHWCPass, TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass, iGELURequantMergePass
 from deeploy.stdlib.templates import allocate_template, free_template
 from deeploy.targets.cortexm.bindings import cmsis_clca_binding, cmsis_conv1d_bindings, cmsis_conv2d_binding, \
     cmsis_dw_conv1d_bindings, cmsis_dw_conv2d_binding, cmsis_gemm_bindings, cmsis_linear_attention_binding, \
@@ -148,6 +149,9 @@ class CMSISEngine(DeploymentEngine):
 
 class CMSISPlatform(DeploymentPlatform):
 
+    optimizer = cmsis_optimizer
+    default_channels_first = False
+
     def __init__(self,
                  engines = None,
                  variable_buffer = CMSISVariableBuffer,
@@ -157,3 +161,12 @@ class CMSISPlatform(DeploymentPlatform):
         if engines is None:
             engines = [CMSISEngine("cmsis")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [
+            TransposeMatmulInputsPass(),
+            NCHWtoNHWCPass(default_channels_first),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            DebugPrintMergePass()
+        ]

@@ -29,6 +29,8 @@ class NeurekaConstantBuffer(ConstantBuffer):
 
 class NeurekaPlatform(PULPPlatform):
 
+    optimizer = neureka_optimizer
+
     def __init__(self,
                  engines = None,
                  variable_buffer = PULPVariableBuffer,

@@ -107,6 +107,8 @@ class SoftHierEngine(DeploymentEngine):
 
 class SoftHierPlatform(DeploymentPlatform):
 
+    optimizer = softhier_optimizer
+
     def __init__(self,
                  engines = None,
                  variable_buffer = SoftHierVariableBuffer,

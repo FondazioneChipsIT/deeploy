@@ -12,9 +12,8 @@ from deeploy import NetworkContext, NetworkDeployer, NodeParser, NodeTemplate, N
 from deeploy.data_types import BaseType, Pointer, minimal_integer_type, pointer_class
 from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulpopen.deployer import PULPDeployer
-from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
-from deeploy.targets.snitch.deployer import SnitchDeployer
-from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
+from deeploy.targets.pulpopen.platform import PULPPlatform
+from deeploy.targets.snitch.platform import SnitchPlatform
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \
     PatternMemoryConstraints, TensorMemoryConstraint, TileConstraint, Tiler, TilingSchedule, TilingSolution, \
     VariableReplacementScheme
@@ -290,8 +289,7 @@ def setup_pulp_deployer(default_memory: str, target_memory: str, graph: gs.Graph
     deployer = PULPDeployer(graph,
                             platform,
                             input_types,
-                            pulp_optimizer,
-                            default_scheduler,
+                            scheduler = default_scheduler,
                             default_channels_first = True,
                             deeploy_state_dir = deeploy_state_dir)
 
@@ -327,12 +325,11 @@ def setup_snitch_deployer(default_memory: str, target_memory: str, graph: gs.Gra
     platform = SnitchPlatform()
     platform.set_memory_hierarchy(memory_hierarchy, memory_level_map[target_memory])
 
-    deployer = SnitchDeployer(graph,
-                              platform,
-                              input_types,
-                              snitch_optimizer,
-                              default_scheduler,
-                              deeploy_state_dir = deeploy_state_dir)
+    deployer = NetworkDeployer(graph,
+                               platform,
+                               input_types,
+                               scheduler = default_scheduler,
+                               deeploy_state_dir = deeploy_state_dir)
     deployer.memory_level_annotation_passes = [
         AnnotateIOMemoryLevel(default_memory),
         AnnotateDefaultMemoryLevel(memory_hierarchy)

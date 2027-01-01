@@ -282,6 +282,8 @@ class PULPClusterEngine(DeploymentEngine):
 
 class PULPPlatform(DeploymentPlatform):
 
+    optimizer = pulp_optimizer
+    default_channels_first = False
     untiled_ops = ["add"]
 
     def __init__(self,

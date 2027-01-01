@@ -6,7 +6,7 @@
 # Author: Mohammad Hossein Nikkhah
 # Description:
 
-from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass, TopologyOptimizer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_average_pool1d_bindings, basic_average_pool2d_bindings, \
     basic_batch_norm_bindings, basic_ceil_bindings, basic_clip_bindings, basic_concat_bindings, basic_conv1d_bindings, \
     basic_conv2d_bindings, basic_conv_transpose1d_bindings, basic_conv_transpose2d_bindings, \
@@ -37,9 +37,10 @@ from deeploy.stdlib.parsers import AddParser, AveragePool1DParser, AveragePool2D
     Pad2DParser, PowParser, QuantParser, ReduceMeanParser, ReduceSumParser, ReluParser, RequantShiftParser, \
     ReshapeParser, RQIntegerDivParser, RQSiGELUParser, SigmoidParser, SliceParser, SoftmaxParser, SqrtParser, \
     SubParser, SwishParser, TransposeParser, UnsqueezeParser, iLayerNormParser, iSoftmaxParser
-from deeploy.stdlib.passes import DequantPatternPass, ExtractPaddingFromConvPass, ExtractPaddingFromPoolPass, \
-    MatMulAddMergePass, MergeConstAddAndRequantPass, QuantPatternPass, RemoveEmptyConvBiasPass, \
-    RemoveOnlySingletonReduceMeanPass, iGELURequantMergePass
+from deeploy.stdlib.passes import DebugPrintMergePass, DequantPatternPass, ExtractPaddingFromConvPass, \
+    ExtractPaddingFromPoolPass, MatMulAddMergePass, MergeConstAddAndRequantPass, NCHWtoNHWCPass, QuantPatternPass, \
+    RemoveEmptyConvBiasPass, RemoveGlobalOutputReshapePass, RemoveOnlySingletonReduceMeanPass, TransposeConstOptPass, \
+    TransposeMatmulInputsPass, TransposeMergePass, iGELURequantMergePass
 
 add_mapper = NodeMapper(AddParser(), basic_add_bindings)
 sub_mapper = NodeMapper(SubParser(), basic_sub_bindings)
@@ -215,6 +216,8 @@ class XHeepEngine(DeploymentEngine):
 
 class XHeepPlatform(DeploymentPlatform):
 
+    optimizer = xheep_optimizer
+
     def __init__(self,
                  engines = None,
                  variable_buffer = XHeepVariableBuffer,
@@ -224,3 +227,13 @@ class XHeepPlatform(DeploymentPlatform):
         if engines is None:
             engines = [XHeepEngine("XHeep")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [
+            TransposeMatmulInputsPass(),
+            NCHWtoNHWCPass(default_channels_first),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            RemoveGlobalOutputReshapePass(),
+            DebugPrintMergePass()
+        ]

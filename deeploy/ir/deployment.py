@@ -26,7 +26,7 @@ from deeploy.ir.context import BACKEND_POST_BINDING_FILENAME, BACKEND_POST_PARSI
     ConstantBuffer, GlobalDefinition, NetworkContext, Schedule, StructBuffer, TransientBuffer, VariableBuffer, \
     _data_extension, _graph_extension
 from deeploy.ir.nodes import ONNXLayer
-from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizer
+from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizationPass, TopologyOptimizer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.logging import SUCCESS_MARK
 from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel, TargetMemoryLevelMapping
@@ -89,7 +89,18 @@ class DeploymentEngine():
 class DeploymentPlatform():
     """Deeploy abstraction for a complete system, including at least a host core capable of memory allocation
 
+    Attributes
+    ----------
+    optimizer : TopologyOptimizer
+        Optimizer that deployers lower the graph with by default
+    default_channels_first : bool
+        Data layout that deployers use by default: CxHxW if True,
+        HxWxC if False
+
     """
+
+    optimizer = TopologyOptimizer([])
+    default_channels_first = True
 
     def __init__(self, engines: list[DeploymentEngine], variable_buffer: type[VariableBuffer],
                  constant_buffer: type[ConstantBuffer], struct_buffer: type[StructBuffer],
@@ -160,6 +171,23 @@ class DeploymentPlatform():
         """
         _, _, _ = node, tensor_name, ctxt
         return self.default_target_memory_level.name
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        """Return the passes that deployers run after the optimizer
+
+        Parameters
+        ----------
+        default_channels_first : bool
+            The deployer's data layout
+
+        Returns
+        -------
+        list[TopologyOptimizationPass]
+            New pass instances, in the order they run
+
+        """
+        _ = default_channels_first
+        return []
 
     def __repr__(self) -> str:
         ret_str = f"{self.__class__.__name__}("
@@ -999,10 +1027,10 @@ class NetworkDeployer(NetworkContainer):
                  graph: gs.Graph,
                  deployment_platform: DeploymentPlatform,
                  input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer,
+                 lowering_optimizer: TopologyOptimizer | None = None,
                  scheduler: Callable[[gs.Graph], Schedule] = lambda graph: list(graph.nodes),
                  name: str = 'DeeployNetwork',
-                 default_channels_first: bool = True,
+                 default_channels_first: bool | None = None,
                  deeploy_state_dir: str = "DeeployState",
                  input_offsets: dict[str, int] | None = None):
         """Initialize a new NetworkDeployer
@@ -1016,18 +1044,21 @@ class NetworkDeployer(NetworkContainer):
             The target deployment platform
         input_types : Dict[str, Type[Pointer]]
             A mapping of global network inputs to Deeploy datatypes
-        lowering_optimizer : TopologyOptimizer
+        lowering_optimizer : TopologyOptimizer | None
             A topology optimizer used to transform the network into a
-            representation that can be mapped to NodeMappers
+            representation that can be mapped to NodeMappers. The
+            platform's lowering passes run after it. Defaults to the
+            platform's optimizer.
         scheduler : Callable[[gs.Graph], Schedule]
             Method to topologically sort the graph into the order of
             execution
         name : str
             Prefix to avoid name conflicts between Deeploy code and other
             code
-        default_channels_first : bool
+        default_channels_first : bool | None
             Whether data layout is CxHxW, i.e. channels are first, or
-            HxWxC, i.e. channels are last
+            HxWxC, i.e. channels are last. Defaults to the platform's
+            layout.
         deeploy_state_dir : str
             Directory where intermediate states are saved
         input_offsets : dict[str, int] | None
@@ -1044,8 +1075,14 @@ class NetworkDeployer(NetworkContainer):
                          deeploy_state_dir = deeploy_state_dir,
                          input_offsets = input_offsets)
 
+        if lowering_optimizer is None:
+            lowering_optimizer = deployment_platform.optimizer
+        if default_channels_first is None:
+            default_channels_first = deployment_platform.default_channels_first
+
         self.lowering_optimizer = copy.copy(lowering_optimizer)
-        self.lowering_optimizer.passes = list(lowering_optimizer.passes)
+        self.lowering_optimizer.passes = list(
+            lowering_optimizer.passes) + deployment_platform.lowering_passes(default_channels_first)
         self.default_channels_first = default_channels_first
         self.memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None
         self.tiler: Tiler | None = None

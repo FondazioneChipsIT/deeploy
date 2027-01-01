@@ -15,10 +15,10 @@ from test_utils.type_mapping import infer_type_and_offset
 from deeploy import NetworkDeployer, StructBuffer, VariableBuffer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.stdlib.passes import NCHWtoNHWCPass, TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass
-from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_mapping, cmsis_optimizer
-from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping, generic_optimizer
-from deeploy.targets.mempool.platform import MemPoolEngine, MemPoolPlatform, mempool_mapping, mempool_optimizer
-from deeploy.targets.pulpopen.platform import PULPClusterEngine, PULPPlatform, pulp_mapping, pulp_optimizer
+from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_mapping
+from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping
+from deeploy.targets.mempool.platform import MemPoolEngine, MemPoolPlatform, mempool_mapping
+from deeploy.targets.pulpopen.platform import PULPClusterEngine, PULPPlatform, pulp_mapping
 
 if __name__ == '__main__':
 
@@ -82,19 +82,9 @@ if __name__ == '__main__':
         mock_deployer = NetworkDeployer(mock_graph,
                                         mock_platform,
                                         input_types,
-                                        cmsis_optimizer,
-                                        default_scheduler,
+                                        scheduler = default_scheduler,
                                         name = "DeeployNetwork",
-                                        deeploy_state_dir = _deeploy_state_dir,
-                                        default_channels_first = False)
-
-        # # Manually add the necessary optimization passes to parse WaveFormer
-        mock_deployer.lowering_optimizer.passes += [
-            TransposeMatmulInputsPass(),
-            NCHWtoNHWCPass(deployer.default_channels_first),
-            TransposeMergePass(),
-            TransposeConstOptPass()
-        ]
+                                        deeploy_state_dir = _deeploy_state_dir)
 
     elif args.platform == "MemPool":
 
@@ -105,11 +95,9 @@ if __name__ == '__main__':
         mock_deployer = NetworkDeployer(mock_graph,
                                         mock_platform,
                                         input_types,
-                                        mempool_optimizer,
-                                        default_scheduler,
+                                        scheduler = default_scheduler,
                                         name = "DeeployNetwork",
-                                        deeploy_state_dir = _deeploy_state_dir,
-                                        default_channels_first = True)
+                                        deeploy_state_dir = _deeploy_state_dir)
 
     elif args.platform == "Generic":
 
@@ -120,11 +108,9 @@ if __name__ == '__main__':
         mock_deployer = NetworkDeployer(mock_graph,
                                         mock_platform,
                                         input_types,
-                                        generic_optimizer,
-                                        default_scheduler,
+                                        scheduler = default_scheduler,
                                         name = "DeeployNetworkMock",
-                                        deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
-                                        default_channels_first = True)
+                                        deeploy_state_dir = _DEEPLOYSTATEDIRMOCK)
 
     elif args.platform == "Siracusa":
 
@@ -135,11 +121,9 @@ if __name__ == '__main__':
         mock_deployer = NetworkDeployer(mock_graph,
                                         mock_platform,
                                         input_types,
-                                        pulp_optimizer,
-                                        default_scheduler,
+                                        scheduler = default_scheduler,
                                         name = "DeeployNetworkMock",
-                                        deeploy_state_dir = _DEEPLOYSTATEDIRMOCK,
-                                        default_channels_first = False)
+                                        deeploy_state_dir = _DEEPLOYSTATEDIRMOCK)
 
         # Manually add the necessary optimization pass to parse WaveFormer
         mock_deployer.lowering_optimizer.passes += [

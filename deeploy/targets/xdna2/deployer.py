@@ -19,16 +19,12 @@ MLIR generation is split into two phases orchestrated by
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import aie.ir as ir
-import onnx_graphsurgeon as gs
 from aie.dialects import aie as aie_d
 from aie.dialects import aiex as aiex_d
 from aie.extras.context import mlir_mod_ctx
 
-from deeploy import DeploymentPlatform, NetworkDeployer, TopologyOptimizer
-from deeploy.data_types import Pointer
+from deeploy import NetworkDeployer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.targets.xdna2.mlir import MLIRCodeTransformation, MLIRExecutionBlock, MLIRNodeTemplate
 
@@ -47,28 +43,6 @@ class XDNA2Deployer(NetworkDeployer):
     The module is verified via MLIR's built-in verifier before being
     returned as a string.
     """
-
-    def __init__(self,
-                 graph: gs.Graph,
-                 deployment_platform: DeploymentPlatform,
-                 input_types: dict[str, type[Pointer]],
-                 lowering_optimizer: TopologyOptimizer,
-                 scheduler: Callable = lambda x: x,
-                 name: str = 'DeeployNetwork',
-                 default_channels_first: bool = False,
-                 deeploy_state_dir: str = "DeeployStateDir",
-                 input_offsets: dict[str, int] | None = None):
-        super().__init__(
-            graph,
-            deployment_platform,
-            input_types,
-            lowering_optimizer,
-            scheduler,
-            name,
-            default_channels_first = default_channels_first,
-            deeploy_state_dir = deeploy_state_dir,
-            input_offsets = input_offsets,
-        )
 
     # ------------------------------------------------------------------
     # MLIR generation

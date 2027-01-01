@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizer
+from deeploy import DeploymentEngine, DeploymentPlatform, NodeMapper, TopologyOptimizationPass, TopologyOptimizer
 from deeploy.stdlib.bindings import basic_add_bindings, basic_average_pool1d_bindings, basic_average_pool2d_bindings, \
     basic_batch_norm_bindings, basic_ceil_bindings, basic_clip_bindings, basic_col2_im_bindings, \
     basic_concat_bindings, basic_conv1d_bindings, basic_conv2d_bindings, basic_conv_transpose1d_bindings, \
@@ -38,9 +38,10 @@ from deeploy.stdlib.parsers import AddParser, AveragePool1DParser, AveragePool2D
     ResizeParser, RQIntegerDivParser, RQSiGELUParser, ScatterParser, SeluParser, SigmoidParser, SliceParser, \
     SoftmaxParser, SplitParser, SqrtParser, SubParser, SwishParser, TanhParser, TransposeParser, UnsqueezeParser, \
     iLayerNormParser, iSoftmaxParser
-from deeploy.stdlib.passes import DequantPatternPass, ExtractPaddingFromConvPass, ExtractPaddingFromPoolPass, \
-    MatMulAddMergePass, MergeConstAddAndRequantPass, QuantPatternPass, RemoveEmptyConvBiasPass, \
-    RemoveOnlySingletonReduceMeanPass, iGELURequantMergePass
+from deeploy.stdlib.passes import DebugPrintMergePass, DequantPatternPass, ExtractPaddingFromConvPass, \
+    ExtractPaddingFromPoolPass, MatMulAddMergePass, MergeConstAddAndRequantPass, NCHWtoNHWCPass, QuantPatternPass, \
+    RemoveEmptyConvBiasPass, RemoveGlobalOutputReshapePass, RemoveOnlySingletonReduceMeanPass, TransposeConstOptPass, \
+    TransposeMatmulInputsPass, TransposeMergePass, iGELURequantMergePass
 
 add_mapper = NodeMapper(AddParser(), basic_add_bindings)
 sub_mapper = NodeMapper(SubParser(), basic_sub_bindings)
@@ -211,6 +212,8 @@ class GenericEngine(DeploymentEngine):
 
 class GenericPlatform(DeploymentPlatform):
 
+    optimizer = generic_optimizer
+
     def __init__(self,
                  engines = None,
                  variable_buffer = ReferenceVariableBuffer,
@@ -220,3 +223,13 @@ class GenericPlatform(DeploymentPlatform):
         if engines is None:
             engines = [GenericEngine("Generic")]
         super().__init__(engines, variable_buffer, constant_buffer, struct_buffer, transient_buffer)
+
+    def lowering_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return [
+            TransposeMatmulInputsPass(),
+            NCHWtoNHWCPass(default_channels_first),
+            TransposeMergePass(),
+            TransposeConstOptPass(),
+            RemoveGlobalOutputReshapePass(),
+            DebugPrintMergePass()
+        ]

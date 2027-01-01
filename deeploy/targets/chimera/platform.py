@@ -65,6 +65,9 @@ class ChimeraHostEngine(DeploymentEngine):
 
 class ChimeraPlatform(DeploymentPlatform):
 
+    optimizer = chimera_optimizer
+    default_channels_first = False
+
     def __init__(self,
                  engines = None,
                  variable_buffer = ChimeraVariableBuffer,
