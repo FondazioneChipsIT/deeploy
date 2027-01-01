@@ -59,7 +59,7 @@ if __name__ == "__main__":
                             deeploy_state_dir = _deeploy_state_dir,
                             input_offsets = input_offsets)
 
-    deployer.lowering_optimizer.passes.append(DebugPrintPass(r'.*', position = 'after'))
+    deployer.lowering_passes.append(DebugPrintPass(r'.*', position = 'after'))
 
     deployer.generate_function()
 

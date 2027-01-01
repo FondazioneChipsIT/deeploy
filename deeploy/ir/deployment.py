@@ -1028,9 +1028,9 @@ class NetworkDeployer(NetworkContainer):
     prepared : bool
         Whether prepare has run, so generate_function does not run it
         again
-    lowering_optimizer : TopologyOptimizer
-        Runs the platform's optimization and layout passes in lower().
-        Passes added to it before front_end run too.
+    lowering_passes : list[TopologyOptimizationPass]
+        The platform's optimization and layout passes, which lower()
+        runs in order. Passes added before front_end run too.
     memory_level_annotation_passes : list[NetworkOptimizationPass] | None
         Passes that annotate memory levels on a platform with a memory
         hierarchy. Defaults to AnnotateDefaultMemoryLevel.
@@ -1089,8 +1089,8 @@ class NetworkDeployer(NetworkContainer):
         if default_channels_first is None:
             default_channels_first = deployment_platform.default_channels_first
 
-        self.lowering_optimizer = TopologyOptimizer(deployment_platform.optimization_passes() +
-                                                    deployment_platform.layout_passes(default_channels_first))
+        self.lowering_passes = deployment_platform.optimization_passes() + deployment_platform.layout_passes(
+            default_channels_first)
         self.default_channels_first = default_channels_first
         self.memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None
         self.tiler: Tiler | None = None
@@ -1102,7 +1102,7 @@ class NetworkDeployer(NetworkContainer):
 
     # Don't override this
     def lower(self, graph: gs.Graph) -> gs.Graph:
-        """Apply the lowering optimizer
+        """Apply the lowering passes
 
         On a platform with several engines, color each node with the
         engine that runs it, before the first lowering pass and after
@@ -1121,11 +1121,11 @@ class NetworkDeployer(NetworkContainer):
 
         """
         if len(self.platform.engines) < 2:
-            return self.lowering_optimizer.optimize(graph)
+            return TopologyOptimizer(self.lowering_passes).optimize(graph)
 
         coloring_pass = EngineColoringPass(EngineMapper({engine.name: engine for engine in self.platform.engines}))
         passes = [coloring_pass]
-        for _pass in self.lowering_optimizer.passes:
+        for _pass in self.lowering_passes:
             passes += [_pass, coloring_pass]
         graph = TopologyOptimizer(passes).optimize(graph)
 

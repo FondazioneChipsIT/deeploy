@@ -143,7 +143,7 @@ def generate_network(args):
     if not isinstance(
             platform, CMSISPlatform
     ) and not "CNN_Linear1" in args.dir and not "GEMM/Regular_RQPerRow" in args.dir and not "MatMul/Regular_RQ" in args.dir:
-        deployer.lowering_optimizer.passes.insert(0, EmulateCMSISRequantPass())
+        deployer.lowering_passes.insert(0, EmulateCMSISRequantPass())
 
     verbosity_cfg = NO_VERBOSITY
     if isinstance(platform, PULPPlatform):
