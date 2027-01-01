@@ -4,9 +4,8 @@
 
 import re
 
-from deeploy.codegen.print_inputs import PrintConstantGeneration, PrintInputGeneration, PrintOutputGeneration, \
-    _debug_print_template
-from deeploy.ir.context import NO_VERBOSITY, CodeGenVerbosity, ExecutionBlock, NetworkContext
+from deeploy.codegen.print_inputs import PrintConstantGeneration, PrintInputGeneration, PrintOutputGeneration
+from deeploy.ir.context import NetworkContext
 
 
 class _MemoryAwareGeneration():
@@ -33,8 +32,8 @@ class _MemoryAwareGeneration():
     Notes
     -----
     This class is designed to be used as a mixin with specific printing
-    transformation classes. It provides the `_matchesRegex` method for
-    filtering buffers based on their memory level assignments.
+    transformation classes. Its `_get_rep_dict` skips the buffers whose
+    memory level does not match, then defers to the printing class.
 
     The regex-based filtering enables fine-grained control over which
     memory levels are included in debug output, which is crucial for
@@ -98,6 +97,20 @@ class _MemoryAwareGeneration():
         ret = self.regex.findall(ctxt.lookup(key)._memoryLevel)
         return ret != []
 
+    def _get_rep_dict(self, ctxt: NetworkContext, ref: str, name: str):
+        """Skip the buffers whose memory level does not match
+
+        Returns
+        -------
+        dict or None
+            None if the buffer does not match, otherwise the
+            representation dictionary of the printing pass
+
+        """
+        if not self._matches_regex(ctxt, ref):
+            return None
+        return super()._get_rep_dict(ctxt, ref, name)
+
 
 class MemoryAwarePrintInputGeneration(_MemoryAwareGeneration, PrintInputGeneration):
     """
@@ -120,58 +133,6 @@ class MemoryAwarePrintInputGeneration(_MemoryAwareGeneration, PrintInputGenerati
     regions is crucial for performance optimization and correctness verification.
     """
 
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply memory-aware input tensor printing transformation.
-
-        Filters input tensors by memory level before adding debug print
-        statements, enabling focused debugging of specific memory regions.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with filtered input printing code.
-        name : str
-            The name of the operation being instrumented.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with filtered input print statements
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters references based on memory level regex matching
-        3. Further filters for tensors that are inputs to this operation
-        4. Adds debug print statements for qualifying tensors
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        filtered_references = [ref for ref in references if self._matches_regex(ctxt, ref)]
-
-        for ref in filtered_references:
-            ref_dict = self._get_rep_dict(ctxt, ref, name)
-            if ref_dict is not None:
-                execution_block.add_left(_debug_print_template, ref_dict)
-
-        return ctxt, execution_block
-
 
 class MemoryAwarePrintOutputGeneration(_MemoryAwareGeneration, PrintOutputGeneration):
     """
@@ -193,58 +154,6 @@ class MemoryAwarePrintOutputGeneration(_MemoryAwareGeneration, PrintOutputGenera
     memory hierarchies, and for debugging memory management issues in
     embedded neural network deployments.
     """
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply memory-aware output tensor printing transformation.
-
-        Filters output tensors by memory level before adding debug print
-        statements, enabling focused debugging of specific memory regions.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with filtered output printing code.
-        name : str
-            The name of the operation being instrumented.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with filtered output print statements
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters references based on memory level regex matching
-        3. Further filters for tensors that are outputs from this operation
-        4. Adds debug print statements for qualifying tensors after execution
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        filtered_references = [ref for ref in references if self._matches_regex(ctxt, ref)]
-
-        for ref in filtered_references:
-            ref_dict = self._get_rep_dict(ctxt, ref, name)
-            if ref_dict is not None:
-                execution_block.add_right(_debug_print_template, ref_dict)
-
-        return ctxt, execution_block
 
 
 class MemoryAwarePrintConstantGeneration(_MemoryAwareGeneration, PrintConstantGeneration):
@@ -272,57 +181,3 @@ class MemoryAwarePrintConstantGeneration(_MemoryAwareGeneration, PrintConstantGe
     It's especially useful in scenarios where different constant tensors
     are placed in different memory levels for performance optimization.
     """
-
-    def apply(self,
-              ctxt: NetworkContext,
-              execution_block: ExecutionBlock,
-              name: str,
-              verbose: CodeGenVerbosity = NO_VERBOSITY) -> tuple[NetworkContext, ExecutionBlock]:
-        """
-        Apply memory-aware constant tensor printing transformation.
-
-        Filters constant tensors by memory level before adding debug print
-        statements, enabling focused debugging of parameters in specific
-        memory regions.
-
-        Parameters
-        ----------
-        ctxt : NetworkContext
-            The network context containing buffer and type information.
-        execution_block : ExecutionBlock
-            The execution block to instrument with filtered constant printing code.
-        name : str
-            The name of the operation being instrumented.
-        verbose : CodeGenVerbosity, optional
-            The verbosity level for code generation. Default is _NoVerbosity.
-            This parameter is currently unused by the implementation.
-
-        Returns
-        -------
-        Tuple[NetworkContext, ExecutionBlock]
-            A tuple containing:
-            - The unchanged network context
-            - The modified execution block with filtered constant print statements
-
-        Notes
-        -----
-        The transformation:
-        1. Extracts all dynamic references from the execution block
-        2. Filters references based on memory level regex matching
-        3. Further filters for constant buffers that have users
-        4. Adds debug print statements for qualifying constant tensors
-        """
-
-        references = self.extract_dynamic_references(ctxt,
-                                                     execution_block,
-                                                     unroll_structs = True,
-                                                     include_global_references = True)
-
-        filtered_references = [ref for ref in references if self._matches_regex(ctxt, ref)]
-
-        for ref in filtered_references:
-            ref_dict = self._get_rep_dict(ctxt, ref, name)
-            if ref_dict is not None:
-                execution_block.add_left(_debug_print_template, ref_dict)
-
-        return ctxt, execution_block

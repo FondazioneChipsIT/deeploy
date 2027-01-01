@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from deeploy.codegen.closure import ClosureGeneration, _closure_call_template
-from deeploy.data_types.abstract import VoidType, pointer_class, struct_class
-from deeploy.ir.context import ExecutionBlock, NetworkContext, NodeTemplate, StructBuffer, TransientBuffer
+from deeploy.ir.context import NetworkContext, NodeTemplate
 
 
 class MemoryAwareClosureGeneration(ClosureGeneration):
@@ -57,60 +56,33 @@ class MemoryAwareClosureGeneration(ClosureGeneration):
         self.start_region = start_region
         self.end_region = end_region
 
-    # Don't override this
-    def _generate_closure_struct(self, ctxt: NetworkContext, execution_block: ExecutionBlock):
-        """
-        Generate memory-aware closure argument structure.
-
-        Overrides the base class method to implement memory-level filtering.
-        Only includes buffers that belong to appropriate memory levels based
-        on the configured start and end regions.
+    def _is_closure_argument(self, ctxt: NetworkContext, name: str) -> bool:
+        """Return whether the closure takes this buffer as argument
 
         Parameters
         ----------
         ctxt : NetworkContext
             The network context containing buffer information.
-        execution_block : ExecutionBlock
-            The execution block to analyze for dynamic references.
+        name : str
+            Name of a buffer that the execution block references.
+
+        Returns
+        -------
+        bool
+            Whether the buffer passes the memory-level filter
 
         Notes
         -----
-        This method filters dynamic references based on memory levels:
-        - Includes buffers with no memory level annotation
-        - Includes buffers from the start region
-        - Includes buffers not from the end region (higher memory levels)
+        The filter keeps:
+        - buffers with no memory level annotation
+        - buffers from the start region
+        - buffers not from the end region (higher memory levels)
 
         The filtering logic ensures that only relevant buffers are passed
         as closure arguments, reducing memory transfer overhead in
         multi-level memory hierarchies.
         """
-
-        # Add closure struct info to operatorRepresentation
-        closure_struct_args_type = {}
-        closure_struct = {}
-        mako_dynamic_references = self.extract_dynamic_references(ctxt, execution_block, unroll_structs = True)
-
-        filtered_mako_dynamic_references = []
-
-        for ref in mako_dynamic_references:
-            buf = ctxt.lookup(ref)
-            if not hasattr(buf, "_memoryLevel") or buf._memoryLevel is None:
-                filtered_mako_dynamic_references.append(ref)
-                continue
-
-            if buf._memoryLevel == self.start_region or buf._memoryLevel != self.end_region:
-                filtered_mako_dynamic_references.append(ref)
-
-        for arg in list(dict.fromkeys(filtered_mako_dynamic_references)):
-            ref = ctxt.lookup(arg)
-            if isinstance(ref, TransientBuffer):
-                closure_struct_args_type[ctxt._mangle(arg)] = pointer_class(VoidType)
-            elif not isinstance(ref, StructBuffer):
-                closure_struct_args_type[ctxt._mangle(arg)] = ref._type
-
-            if not isinstance(ref, StructBuffer):
-                closure_struct[ctxt._mangle(arg)] = arg
-
-        struct_cls = struct_class(self.closure_name + "_args_t", closure_struct_args_type)
-        self.closure_struct_arg_type = struct_cls
-        self.closure_struct_args = self.closure_struct_arg_type(closure_struct, ctxt)
+        buf = ctxt.lookup(name)
+        if not hasattr(buf, "_memoryLevel") or buf._memoryLevel is None:
+            return True
+        return buf._memoryLevel == self.start_region or buf._memoryLevel != self.end_region

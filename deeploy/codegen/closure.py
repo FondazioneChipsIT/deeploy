@@ -154,6 +154,27 @@ class ClosureGeneration(CodeTransformationPass, IntrospectiveCodeTransformationM
         self.writeback = writeback
         self.generate_struct = generate_struct
 
+    def _is_closure_argument(self, ctxt: NetworkContext, name: str) -> bool:
+        """Return whether the closure takes this buffer as argument
+
+        Subclasses override this to leave buffers out of the closure.
+
+        Parameters
+        ----------
+        ctxt : NetworkContext
+            The network context containing buffer information.
+        name : str
+            Name of a buffer that the execution block references.
+
+        Returns
+        -------
+        bool
+            Always True, so every referenced buffer is an argument
+
+        """
+        _ = ctxt, name
+        return True
+
     # Don't override this
     def _generate_closure_struct(self, ctxt: NetworkContext, execution_block: ExecutionBlock):
         """
@@ -188,6 +209,8 @@ class ClosureGeneration(CodeTransformationPass, IntrospectiveCodeTransformationM
         mako_dynamic_references = self.extract_dynamic_references(ctxt, execution_block, True)
 
         for arg in mako_dynamic_references:
+            if not self._is_closure_argument(ctxt, arg):
+                continue
             ref = ctxt.lookup(arg)
             if isinstance(ref, TransientBuffer):
                 closure_struct_args_type[ctxt._mangle(arg)] = pointer_class(VoidType)
