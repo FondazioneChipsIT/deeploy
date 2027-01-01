@@ -42,7 +42,8 @@ from deeploy.targets.pulpopen.layers import PULPRQSConvLayer, PULPRQSGEMMLayer
 from deeploy.targets.pulpopen.parsers import PULPConv1DParser, PULPConv2DParser, PULPDWConv1DParser, \
     PULPDWConv2DParser, PULPFPConv2DParser, PULPFPDWConv2DParser, PULPGEMMParser, PULPMatrixVecParser, \
     PULPPWConv2DParser, PULPStemConv2DParser, PULPTallGEMMParser
-from deeploy.targets.pulpopen.platform import PULPClusterEngine, pulp_optimization_passes
+from deeploy.targets.pulpopen.platform import PULPClusterEngine, pulp_layout_passes, pulp_optimization_passes
+from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
 
 # Create GAP9-specific NodeMappers
 gap9_rq_add_mapper = NodeMapper(RQAddParser(), gap9_rq_add_tiling_ready_bindings)
@@ -280,3 +281,6 @@ class GAP9Platform(DeploymentPlatform):
 
     def optimization_passes(self) -> list[TopologyOptimizationPass]:
         return pulp_optimization_passes()
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return pulp_layout_passes(PULPNCHWtoNHWCPass(default_channels_first))

@@ -9,11 +9,7 @@ import onnx_graphsurgeon as gs
 
 from deeploy import ConstantBuffer, DeploymentPlatform, NetworkDeployer, NodeTemplate, VariableBuffer
 from deeploy.data_types import Pointer
-from deeploy.stdlib.passes import RemoveGlobalOutputReshapePass, ReshapeConstOptPass, TransposeConstOptPass, \
-    TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass
 from deeploy.targets.pulpopen.platform import PULPClusterEngine
-from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
-from deeploy.targets.pulpopen.topology_optimization_passes.passes import RQAddTransposeSquashPass
 
 _l3_alloc_template = NodeTemplate("""
 ${locPtr} = cl_ram_malloc(${size});
@@ -43,19 +39,6 @@ class PULPDeployer(NetworkDeployer):
                          default_channels_first = default_channels_first,
                          deeploy_state_dir = deeploy_state_dir,
                          input_offsets = input_offsets)
-
-        self.lowering_optimizer.passes += [
-            TransposeMatmulInputsPass(),
-            PULPNCHWtoNHWCPass(self.default_channels_first),
-            TransposeSplitPass(),
-            RQAddTransposeSquashPass(),
-            TransposeSplitPass(),
-            TransposeMergePass(),
-            TransposeConstOptPass(),
-            ReshapeConstOptPass(),
-            TransposeNoPermOptPass(),
-            RemoveGlobalOutputReshapePass(),
-        ]
 
         self.ext_name_count = 0
 

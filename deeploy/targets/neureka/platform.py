@@ -6,8 +6,10 @@ from deeploy import ConstantBuffer, NodeTemplate, TopologyOptimizationPass
 from deeploy.stdlib.passes import RequantizedGemmToPwPass
 from deeploy.targets.neureka.engine import NeurekaEngine
 from deeploy.targets.neureka.templates.allocate_template import neureka_generic_global_init_template
+from deeploy.targets.neureka.topology_optimization_passes.passes import ConvEngineDiscolorationPass, \
+    NeurekaNCHWtoNHWCPass, NeurekaOptimizationPass
 from deeploy.targets.pulpopen.platform import PULPClusterEngine, PULPPlatform, PULPStructBuffer, PULPTransientBuffer, \
-    PULPVariableBuffer
+    PULPVariableBuffer, pulp_layout_passes
 
 
 class NeurekaConstantBuffer(ConstantBuffer):
@@ -36,3 +38,9 @@ class NeurekaPlatform(PULPPlatform):
 
     def optimization_passes(self) -> list[TopologyOptimizationPass]:
         return super().optimization_passes() + [RequantizedGemmToPwPass()]
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return pulp_layout_passes(NeurekaNCHWtoNHWCPass(default_channels_first, self.engines[0].name)) + [
+            ConvEngineDiscolorationPass(),
+            NeurekaOptimizationPass(default_channels_first, "Neureka"),
+        ]

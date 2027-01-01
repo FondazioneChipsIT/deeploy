@@ -14,7 +14,6 @@ from deeploy.targets.gap9.deployer import GAP9Deployer
 from deeploy.targets.gap9.platform import GAP9Platform
 from deeploy.targets.generic.platform import GenericPlatform
 from deeploy.targets.mempool.platform import MemPoolPlatform
-from deeploy.targets.neureka.deployer import NeurekaDeployer
 from deeploy.targets.neureka.platform import NeurekaPlatform
 from deeploy.targets.pulpopen.deployer import PULPDeployer
 from deeploy.targets.pulpopen.platform import PULPPlatform
@@ -27,7 +26,6 @@ _NONSIGNPROP_PLATFORMS = ["Siracusa", "Siracusa_w_neureka", "PULPOpen", "Snitch"
 _PLATFORMS = _SIGNPROP_PLATFORMS + _NONSIGNPROP_PLATFORMS
 
 _DEPLOYERS = [
-    (NeurekaPlatform, NeurekaDeployer),
     (GAP9Platform, GAP9Deployer),
     (PULPPlatform, PULPDeployer),
     ((CMSISPlatform, ChimeraPlatform, GenericPlatform, MemPoolPlatform, SnitchPlatform, SoftHierPlatform,

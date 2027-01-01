@@ -14,7 +14,6 @@ from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import NetworkDeployer, StructBuffer, VariableBuffer
 from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
-from deeploy.stdlib.passes import NCHWtoNHWCPass, TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass
 from deeploy.targets.cortexm.platform import CMSISEngine, CMSISPlatform, cmsis_mapping
 from deeploy.targets.generic.platform import GenericEngine, GenericPlatform, generic_mapping
 from deeploy.targets.mempool.platform import MemPoolEngine, MemPoolPlatform, mempool_mapping
@@ -124,14 +123,6 @@ if __name__ == '__main__':
                                         scheduler = default_scheduler,
                                         name = "DeeployNetworkMock",
                                         deeploy_state_dir = _DEEPLOYSTATEDIRMOCK)
-
-        # Manually add the necessary optimization pass to parse WaveFormer
-        mock_deployer.lowering_optimizer.passes += [
-            TransposeMatmulInputsPass(),
-            NCHWtoNHWCPass(mock_deployer.default_channels_first),
-            TransposeMergePass(),
-            TransposeConstOptPass()
-        ]
 
     else:
         raise RuntimeError(f"Deployment platform {args.platform} is not implemented")

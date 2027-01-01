@@ -22,8 +22,10 @@ from deeploy.stdlib.parsers import AddParser, BatchNormParser, ConcatParser, Deq
     SoftmaxGradParser, SoftmaxParser, TransposeParser, UniformRequantShiftParser, UnsqueezeParser, iHardswishParser, \
     iRMSNormParser, iSoftmaxParser
 from deeploy.stdlib.passes import DequantPatternPass, IntegerDivRequantMergePass, MergeConstAddAndRequantPass, \
-    MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveOnlySingletonReduceMeanPass, \
-    RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, iGELURequantMergePass, iHardswishRequantMergePass
+    MergeTrueIntegerDivRequantShiftPass, QuantPatternPass, RemoveEmptyConvBiasPass, RemoveGlobalOutputReshapePass, \
+    RemoveOnlySingletonReduceMeanPass, ReshapeConstOptPass, RQSSplitPass, SkipEmptyConcatPass, SkipUnityRequantPass, \
+    TransposeConstOptPass, TransposeMatmulInputsPass, TransposeMergePass, TransposeNoPermOptPass, TransposeSplitPass, \
+    iGELURequantMergePass, iHardswishRequantMergePass
 from deeploy.stdlib.templates import allocate_template as basic_allocate_template
 from deeploy.targets.pulpopen.bindings import basic_dequant_bindings, basic_quant_bindings, pulp_dma_slice_bindings, \
     pulp_dw_conv1d_binding
@@ -50,8 +52,9 @@ from deeploy.targets.pulpopen.tiler import pulp_add_tiling_ready_bindings, pulp_
     pulp_slice_tiling_ready_bindings, pulp_softmax_cross_entropy_grad_tiling_ready_bindings, \
     pulp_softmax_cross_entropy_tiling_ready_bindings, pulp_softmax_grad_tiling_ready_bindings, \
     pulp_softmax_tiling_ready_bindings, pulp_transpose_tiling_ready_bindings, pulp_uniform_rqs_tiling_ready_bindings
+from deeploy.targets.pulpopen.topology_optimization_passes.layout_passes import PULPNCHWtoNHWCPass
 from deeploy.targets.pulpopen.topology_optimization_passes.passes import PULPAddRequantMergePass, \
-    PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass
+    PULPConvRequantMergePass, PULPGEMMRequantMergePass, PULPMatMulRequantMergePass, RQAddTransposeSquashPass
 
 rq_add_mapper = NodeMapper(RQAddParser(), pulp_rq_add_tiling_ready_bindings)
 add_mapper = NodeMapper(AddParser(), pulp_add_tiling_ready_bindings)
@@ -239,7 +242,7 @@ class PULPStructBuffer(StructBuffer):
     dealloc_template = NodeTemplate("")
 
 
-# TOFIX: a module function, not a PULPPlatform method, because
+# TOFIX: module functions, not PULPPlatform methods, because
 # GAP9Platform uses the same passes but does not derive from
 # PULPPlatform.
 def pulp_optimization_passes() -> list[TopologyOptimizationPass]:
@@ -262,6 +265,21 @@ def pulp_optimization_passes() -> list[TopologyOptimizationPass]:
         PULPAddRequantMergePass(),
         RemoveEmptyConvBiasPass(),
         RemoveOnlySingletonReduceMeanPass(),
+    ]
+
+
+def pulp_layout_passes(nchw_to_nhwc_pass: TopologyOptimizationPass) -> list[TopologyOptimizationPass]:
+    return [
+        TransposeMatmulInputsPass(),
+        nchw_to_nhwc_pass,
+        TransposeSplitPass(),
+        RQAddTransposeSquashPass(),
+        TransposeSplitPass(),
+        TransposeMergePass(),
+        TransposeConstOptPass(),
+        ReshapeConstOptPass(),
+        TransposeNoPermOptPass(),
+        RemoveGlobalOutputReshapePass(),
     ]
 
 
@@ -301,6 +319,9 @@ class PULPPlatform(DeploymentPlatform):
 
     def optimization_passes(self) -> list[TopologyOptimizationPass]:
         return pulp_optimization_passes()
+
+    def layout_passes(self, default_channels_first: bool) -> list[TopologyOptimizationPass]:
+        return pulp_layout_passes(PULPNCHWtoNHWCPass(default_channels_first))
 
     def get_target_memory_level(self, node: gs.Node, tensor_name: str, ctxt: NetworkContext) -> str:
         if node.op in self.untiled_ops:
