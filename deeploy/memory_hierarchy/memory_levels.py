@@ -2,6 +2,18 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from __future__ import annotations
+
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+
+import onnx_graphsurgeon as gs
+
+from deeploy.ir.context import NetworkContext
+
+if TYPE_CHECKING:
+    from deeploy.ir.deployment import DeploymentPlatform
+
 
 class MemoryLevel():
 
@@ -103,3 +115,16 @@ class MemoryHierarchy():
         if self._default_memory_level is None:
             raise ValueError('defaultMemoryLevel level not set!')
         return self._default_memory_level
+
+
+class TargetMemoryLevelMapping:
+
+    def __init__(self, graph: gs.Graph, platform: DeploymentPlatform, ctxt: NetworkContext) -> None:
+        mapping: dict[tuple[str, str], str] = {}
+        for node in graph.nodes:
+            for tensor in node.inputs + node.outputs:
+                mapping[node.name, tensor.name] = platform.get_target_memory_level(node, tensor.name, ctxt)
+        self._mapping = MappingProxyType(mapping)
+
+    def lookup(self, node_name: str, tensor_name: str) -> str:
+        return self._mapping[node_name, tensor_name]

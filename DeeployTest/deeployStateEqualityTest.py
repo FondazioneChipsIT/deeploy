@@ -14,7 +14,7 @@ from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import BACKEND_POST_BINDING_FILENAME, MIDDLEWARE_PRE_LOWERING_FILENAME, NetworkContext, StructBuffer, \
     VariableBuffer
-from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel
+from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 
 if __name__ == '__main__':
 
@@ -75,7 +75,6 @@ if __name__ == '__main__':
     memory_hierarchy.set_default_memory_level("L3")
 
     deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level = l1)
-    deployer = MemoryDeployerWrapper(deployer)
 
     deployer.generate_function()
 

@@ -26,12 +26,14 @@ from deeploy.ir.context import BACKEND_POST_BINDING_FILENAME, BACKEND_POST_PARSI
     ConstantBuffer, GlobalDefinition, NetworkContext, Schedule, StructBuffer, TransientBuffer, VariableBuffer, \
     _data_extension, _graph_extension
 from deeploy.ir.nodes import ONNXLayer
-from deeploy.ir.optimizers import TopologyOptimizer
+from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizer
 from deeploy.logging import DEFAULT_LOGGER as log
 from deeploy.logging import SUCCESS_MARK
+from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel, TargetMemoryLevelMapping
+from deeploy.memory_hierarchy.optimization_passes.memory_level_annotation_passes import AnnotateDefaultMemoryLevel
 
 if TYPE_CHECKING:
-    from deeploy.memory_hierarchy.memory_levels import MemoryHierarchy, MemoryLevel
+    from deeploy.tiling.tiler import MemoryMap, Tiler, TilingSolution
 
 
 class DeploymentEngine():
@@ -172,6 +174,19 @@ class DeploymentPlatform():
 
 class NetworkContainer():
     """Deeploy abstraction for containing the information needed to describe a complete neural network to be deployed
+
+    Attributes
+    ----------
+    ctxt : NetworkContext
+        Buffers, structs and global definitions of the network
+    layer_binding : OrderedDict[str, ONNXLayer]
+        Layer of each scheduled node, by node name, filled by parse
+    parsed : bool
+        Whether parse has succeeded
+    bound : bool
+        Whether bind has succeeded
+    transformed : bool
+        Whether code_transform has run
 
     """
 
@@ -965,6 +980,19 @@ class NetworkContainer():
 
 class NetworkDeployer(NetworkContainer):
     """Deeploy abstraction to contain an entire network and all necessary information to deploy it
+
+    Attributes
+    ----------
+    prepared : bool
+        Whether prepare has run, so generate_function does not run it
+        again
+    memory_level_annotation_passes : list[NetworkOptimizationPass] | None
+        Passes that annotate memory levels on a platform with a memory
+        hierarchy. Defaults to AnnotateDefaultMemoryLevel.
+    tiler : Tiler | None
+        Tiler that tiles the network in mid_end. Needs a platform with
+        a memory hierarchy.
+
     """
 
     def __init__(self,
@@ -1019,6 +1047,8 @@ class NetworkDeployer(NetworkContainer):
         self.lowering_optimizer = copy.copy(lowering_optimizer)
         self.lowering_optimizer.passes = list(lowering_optimizer.passes)
         self.default_channels_first = default_channels_first
+        self.memory_level_annotation_passes: list[NetworkOptimizationPass] | None = None
+        self.tiler: Tiler | None = None
 
         self.prepared = False
 
@@ -1219,6 +1249,143 @@ class NetworkDeployer(NetworkContainer):
         assert len(missing_shapes) == 0, \
             f"Shape inference is not supported.\nFound tensors with missing shape annotation: {missing_shapes}"
 
+    def _annotate_memory_levels(self) -> None:
+        passes = self.memory_level_annotation_passes
+        if passes is None:
+            passes = [AnnotateDefaultMemoryLevel(self.platform.memory_hierarchy)]
+        self.ctxt, self.graph = NetworkOptimizer(passes).optimize(self.ctxt, self.graph)
+
+    def bind(self) -> bool:
+        """Bind the entire network layer-by-layer
+
+        On a platform with a memory hierarchy, annotate the memory
+        levels before binding and again after it.
+
+        Returns
+        -------
+        bool
+            Return true if binding was successful
+
+        """
+        if self.platform.memory_hierarchy is None:
+            return super().bind()
+
+        log.info("- Perform Memory Level Annotation")
+        # LMACAN: Annotate before bind because during binding (specifically alignToContext) templates
+        #         may expect the memoryLevel annotation already.
+        self._annotate_memory_levels()
+
+        if not super().bind():
+            return False
+
+        # SCHEREMO: There might be hoisting; reassign memoryLevel preferences
+        self._annotate_memory_levels()
+        return True
+
+    def code_transform(self, verbose: CodeGenVerbosity = NO_VERBOSITY):
+        """Apply code transformations on every layer's execution block
+
+        On a platform with a memory hierarchy, annotate the memory
+        levels first.
+
+        Parameters
+        ----------
+        verbose : CodeGenVerbosity
+            Control code generation verbosity
+
+        """
+        if self.platform.memory_hierarchy is not None:
+            self._annotate_memory_levels()
+        super().code_transform(verbose)
+
+    @property
+    def worst_case_buffer_size(self):
+        """Return the worst-case buffer size occupied by the network
+        implementation, as computed by the tiler if there is one
+        """
+        if self.tiler is not None:
+            return self.tiler.worst_case_buffer_size
+        return super().worst_case_buffer_size
+
+    def tile(self, tiling_solution: TilingSolution | None = None, memory_map: MemoryMap | None = None):
+        """Perform tiling and memory allocation for the network.
+
+        Executes the complete tiling process including constraint setup,
+        optimization, memory allocation, and code generation updates.
+
+        Parameters
+        ----------
+        tiling_solution : Optional[TilingSolution], optional
+            Pre-computed tiling solution to use instead of computing one.
+            If None, the solution will be computed automatically.
+        memory_map : Optional[MemoryMap], optional
+            Pre-computed memory map to use instead of computing one.
+            If None, the memory map will be computed automatically.
+
+        Raises
+        ------
+        AssertionError
+            If there is no tiler or the platform has no memory hierarchy,
+            if only one of tiling_solution or memory_map is provided,
+            if MiniMalloc is used with non-layer-wise tiling,
+            or if tensors are not uniformly allocated when using MiniMalloc.
+
+        Notes
+        -----
+        When using MiniMalloc memory allocation strategy, additional
+        constraints apply:
+        - Only layer-wise execution is supported
+        - All tensors must be in the default memory level
+
+        The method performs validation of the computed solutions and
+        updates the execution blocks with tiling information.
+        """
+        assert self.tiler is not None, "Deployer should have a tiler!"
+        assert self.platform.memory_hierarchy is not None, "Platform should have a memory hierarchy!"
+        assert (tiling_solution is None and memory_map is None) or (tiling_solution is not None and memory_map is not None), \
+            "You need to provide both the manual tilingSolution and the memoryMap to override tiling."
+
+        schedule = self.scheduler(self.graph)
+
+        if tiling_solution is None and memory_map is None:
+            # JUNGVI: Currently using MiniMalloc is only supported for layer-wise execution and all tensors in the default memory level.
+            if self.tiler.memory_alloc_strategy == "MiniMalloc":
+                assert self.tiler.assert_layer_wise_tiling(schedule), "Using MiniMalloc and DFT is not supported!"
+                assert self.tiler.assert_uniform_memory_level_allocation(
+                    self.ctxt, self.platform.memory_hierarchy._default_memory_level.name
+                ), "All tensors have to be in the default memory level when using MiniMalloc!"
+
+            log.debug(" - Setup Constraint Model")
+            self.tiler.setup_model(ctxt = self.ctxt,
+                                   schedule = schedule,
+                                   layer_binding = self.layer_binding,
+                                   target_memory_level_mapping = TargetMemoryLevelMapping(
+                                       self.graph, self.platform, self.ctxt))
+            tiling_solution = self.tiler.compute_tiling_schedule(self.ctxt)
+
+            memory_map = self.tiler.compute_memory_map(self.ctxt, tiling_solution)
+
+        assert tiling_solution is not None and memory_map is not None
+
+        log.debug(" - Test Tiling Solution Correctness")
+        self.tiler.test_tiling_solution_correctness(tiling_solution)
+
+        log.debug(" - Annotate Memory Levels")
+        self.tiler.annotate_memory_level(self.ctxt, tiling_solution, memory_map)
+
+        self.ctxt = self.tiler._convert_ctxt_to_static_schedule(self.ctxt, memory_map)
+
+        if self.tiler.visualize_memory_alloc:
+            log.info(f" > Export Memory Allocation Visualization to {self.deeploy_state_dir}")
+            self.tiler.plot_memory_alloc(memory_map, self.ctxt, self.deeploy_state_dir, self.platform.memory_hierarchy)
+
+        log.debug(" - Test Memory Map Correctness")
+        self.tiler.test_memory_map_correctness(memory_map, self.graph, schedule)
+
+        # SCHEREMO: Annotate execution block with solution
+        for layer, pattern in zip(self.layer_binding.values(), tiling_solution):
+            layer.mapper.binder.execution_block.pattern_memory_constraint = pattern
+
     def front_end(self):
         """API hook to prepare the graph to be deployed and build the initial NetworkContext
 
@@ -1288,7 +1455,9 @@ class NetworkDeployer(NetworkContainer):
         log.info("Deeploy MidEnd")
         log.info(80 * "=")
         try:
-            self.bind()
+            if self.bind() and self.tiler is not None:
+                log.info("- Performing Tiling and Memory Allocation")
+                self.tile()
         except Exception as e:
             log.error("Error during binding! Exporting deeploy state!")
             self.export_deeploy_state(self.deeploy_state_dir, BACKEND_POST_BINDING_FILENAME)
@@ -1348,6 +1517,10 @@ class NetworkDeployer(NetworkContainer):
             )
 
     def _print_memory_summary(self):
+        if self.tiler is not None:
+            self._print_tiled_memory_summary()
+            return
+
         log.info("")
         log.info("Memory Usage Report:")
         log.info(f"  Level                 Total (bytes)   (Static + Dynamic)    ")
@@ -1374,6 +1547,21 @@ class NetworkDeployer(NetworkContainer):
 
             log.info(f"  {level:<22}     {total:8,d}   "
                      f"({static_size:6,d} + {dynamic_size:7,d})  ")
+
+    def _print_tiled_memory_summary(self):
+        log.info("")
+        log.info("Memory Usage Report:")
+        log.info(f"  {'Level':<14} {'Capacity (bytes)':>10} {'Total':>10} (    Static + Dynamic   ) (Usage )")
+        log.info("  " + "-" * 78)
+
+        for level, dynamic_size in self.worst_case_buffer_size.items():
+            static_size = self.tiler.outer_memory_scheduler.get_constant_tensor_offset(self.ctxt, level)
+            capacity = self.tiler.memory_hierarchy.memory_levels[level].size
+            total = static_size + dynamic_size
+
+            log.info(f"  {level:<20} {capacity:10,} {total:10,d} "
+                     f"({static_size:10,d} + {dynamic_size:10,d}) "
+                     f"({total / capacity * 100:5.1f}%)")
 
     def generate_function(self, verbose: CodeGenVerbosity = NO_VERBOSITY) -> str:
         """Helper function to prepare deployment and return generated function code

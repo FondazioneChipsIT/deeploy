@@ -15,7 +15,7 @@ from test_utils.testRunner import escape_ansi
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import NO_VERBOSITY
-from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel
+from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulpopen.platform import PULPPlatform
 from deeploy.targets.pulpopen.templates.allocate_template import pulp_l1_allocate_template
 from deeploy.targets.pulpopen.templates.free_template import pulp_l1_free_template
@@ -71,8 +71,6 @@ if __name__ == "__main__":
     deployer = map_deployer(platform, graph, input_types, input_offsets = input_offsets)
     # Make the platform memory-level aware
     deployer.platform.set_memory_hierarchy(memory_hierarchy, default_target_memory_level = l1)
-    # Make the deployer memory-level aware
-    deployer = MemoryDeployerWrapper(deployer)
 
     # Go through flow
     deployer.front_end()

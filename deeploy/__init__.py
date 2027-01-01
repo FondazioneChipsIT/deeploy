@@ -10,7 +10,6 @@ from deeploy.ir.context import BACKEND_POST_BINDING_FILENAME, BACKEND_POST_PARSI
 from deeploy.ir.deployment import DeploymentEngine, DeploymentPlatform, NetworkContainer, NetworkDeployer
 from deeploy.ir.nodes import NodeBinding, NodeMapper, NodeParser, NodeTypeChecker, ONNXLayer
 from deeploy.ir.optimizers import NetworkOptimizationPass, NetworkOptimizer, TopologyOptimizationPass, TopologyOptimizer
-from deeploy.network_deployers.network_deployer_wrapper import NetworkDeployerWrapper
 from deeploy.type_checkers.sign_prop_type_checker import SignPropTypeChecker
 
 __all__ = [
@@ -32,7 +31,6 @@ __all__ = [
     "NetworkContainer",
     "NetworkContext",
     "NetworkDeployer",
-    "NetworkDeployerWrapper",
     "NetworkOptimizationPass",
     "NetworkOptimizer",
     "NodeBinding",

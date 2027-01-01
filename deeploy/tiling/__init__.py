@@ -19,7 +19,7 @@ from deeploy.tiling.constraints.untiled import UntiledTileConstraint
 from deeploy.tiling.memory_scheduler import MemoryBlock
 from deeploy.tiling.schedule import AbsoluteHyperRectangle, HyperRectangle, TilingSchedule, VariableReplacementScheme, \
     calculate_flat_offset_in_bytes, permute_hyper_rectangle
-from deeploy.tiling.tiler import MemoryMap, Tiler, TilerDeployerWrapper, TilingSolution, tiling_ready_node_bindings
+from deeploy.tiling.tiler import MemoryMap, Tiler, TilingSolution, tiling_ready_node_bindings
 from deeploy.tiling.tiler_model import AddConstraintStrategy, PerformanceHint, TilerModel
 
 __all__ = [
@@ -49,7 +49,6 @@ __all__ = [
     "TensorMemoryConstraint",
     "TileConstraint",
     "Tiler",
-    "TilerDeployerWrapper",
     "TilerModel",
     "TilingCodeGeneration",
     "TilingHoistingMixIn",

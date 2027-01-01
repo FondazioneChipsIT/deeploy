@@ -22,9 +22,9 @@ from test_utils.testRunner import TestGeneratorArgumentParser
 
 from deeploy.data_types import bfloat16_t, pointer_class
 from deeploy.logging import DEFAULT_LOGGER as log
-from deeploy.memory_hierarchy import MemoryDeployerWrapper, MemoryHierarchy, MemoryLevel
+from deeploy.memory_hierarchy import MemoryHierarchy, MemoryLevel
 from deeploy.targets.xdna2.platform import XDNA2AIECoreEngine, XDNA2Platform, xdna2_tiling_mapping
-from deeploy.tiling import TilerDeployerWrapper
+from deeploy.tiling import Tiler
 
 
 def _tiling_scheduler(graph: gs.Graph):
@@ -161,15 +161,12 @@ def generate_network_xdna2(args):
                             deeploy_state_dir = _deeploy_state_dir,
                             input_offsets = input_offsets)
 
-    # Wrap with MemoryDeployerWrapper (adds memory level annotation)
-    deployer = MemoryDeployerWrapper(deployer)
+    deployer.tiler = Tiler(memory_hierarchy, work_dir = _deeploy_state_dir)
 
-    # Wrap with TilerDeployerWrapper (adds tiling)
-    deployer = TilerDeployerWrapper(deployer, work_dir = _deeploy_state_dir)
-
-    # frontEnd() parses the graph; bind() triggers tiling via wrappers
+    # front_end() parses the graph; bind() annotates the memory levels
     deployer.front_end()
     deployer.bind()
+    deployer.tile()
     deployer.prepared = True
     log.info("[XDNA2] Tiling completed, proceeding with MLIR generation")
 

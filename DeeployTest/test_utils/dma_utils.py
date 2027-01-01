@@ -10,15 +10,14 @@ import onnx_graphsurgeon as gs
 from deeploy import NetworkContext, NetworkDeployer, NodeParser, NodeTemplate, NodeTypeChecker, ONNXLayer, \
     OperatorRepresentation, VariableBuffer
 from deeploy.data_types import BaseType, Pointer, minimal_integer_type, pointer_class
-from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
-    MemoryHierarchy, MemoryLevel
+from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryHierarchy, MemoryLevel
 from deeploy.targets.pulpopen.deployer import PULPDeployer
 from deeploy.targets.pulpopen.platform import PULPPlatform, pulp_optimizer
 from deeploy.targets.snitch.deployer import SnitchDeployer
 from deeploy.targets.snitch.platform import SnitchPlatform, snitch_optimizer
 from deeploy.tiling import AbsoluteHyperRectangle, MemoryBlock, MemoryConstraint, MemoryMap, NodeMemoryConstraint, \
-    PatternMemoryConstraints, TensorMemoryConstraint, TileConstraint, TilerDeployerWrapper, TilingSchedule, \
-    TilingSolution, VariableReplacementScheme
+    PatternMemoryConstraints, TensorMemoryConstraint, TileConstraint, TilingSchedule, TilingSolution, \
+    VariableReplacementScheme
 
 from .tiling_utils import DBOnlyL3Tiler, DBTiler, SBTiler
 
@@ -298,21 +297,19 @@ def setup_pulp_deployer(default_memory: str, target_memory: str, graph: gs.Graph
                             default_channels_first = True,
                             deeploy_state_dir = deeploy_state_dir)
 
-    memory_level_annotation_passes = [
+    deployer.memory_level_annotation_passes = [
         AnnotateIOMemoryLevel(default_memory),
         AnnotateDefaultMemoryLevel(memory_hierarchy)
     ]
-    # Make the deployer memory-level aware
-    deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
 
     if doublebuffer:
         assert default_memory in ["L3", "L2"]
         if default_memory == "L3":
-            deployer = TilerDeployerWrapper(deployer, DBOnlyL3Tiler)
+            deployer.tiler = DBOnlyL3Tiler(memory_hierarchy)
         else:
-            deployer = TilerDeployerWrapper(deployer, DBTiler)
+            deployer.tiler = DBTiler(memory_hierarchy)
     else:
-        deployer = TilerDeployerWrapper(deployer, SBTiler)
+        deployer.tiler = SBTiler(memory_hierarchy)
 
     return deployer
 
@@ -341,18 +338,16 @@ def setup_snitch_deployer(default_memory: str, target_memory: str, graph: gs.Gra
                               snitch_optimizer,
                               default_scheduler,
                               deeploy_state_dir = deeploy_state_dir)
-    memory_level_annotation_passes = [
+    deployer.memory_level_annotation_passes = [
         AnnotateIOMemoryLevel(default_memory),
         AnnotateDefaultMemoryLevel(memory_hierarchy)
     ]
-    # Make the deployer memory-level aware
-    deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
 
     assert default_memory == "L2"
     if doublebuffer:
-        deployer = TilerDeployerWrapper(deployer, DBTiler)
+        deployer.tiler = DBTiler(memory_hierarchy)
     else:
-        deployer = TilerDeployerWrapper(deployer, SBTiler)
+        deployer.tiler = SBTiler(memory_hierarchy)
 
     return deployer
 
@@ -361,7 +356,7 @@ def prepare_deployer_with_custom_tiling(deployer: NetworkDeployer, default_memor
                                         tile_shape: tuple[int, ...], doublebuffer: bool) -> None:
     # Decomposed deployer.prepare() to enter a custom tiling solution
     deployer.front_end()
-    super(TilerDeployerWrapper, deployer).bind()
+    deployer.bind()
 
     tiling_solution, memory_map = generate_tiling(
         ctxt = deployer.ctxt,

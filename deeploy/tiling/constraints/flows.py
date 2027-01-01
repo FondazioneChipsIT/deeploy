@@ -10,7 +10,7 @@ import numpy as np
 import onnx_graphsurgeon as gs
 
 from deeploy.ir.context import ConstantBuffer, NetworkContext
-from deeploy.memory_hierarchy.network_deployers.memory_level_deployer import TargetMemoryLevelMapping
+from deeploy.memory_hierarchy.memory_levels import TargetMemoryLevelMapping
 from deeploy.tiling.constraints.generic_flow import GenericFlow, GenericFlowState
 from deeploy.tiling.constraints.memory import MemoryConstraint, NodeMemoryConstraint, TensorMemoryConstraint
 from deeploy.tiling.tiler_model import TilerModel

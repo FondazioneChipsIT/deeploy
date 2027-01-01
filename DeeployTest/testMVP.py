@@ -21,11 +21,9 @@ from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import CodeGenVerbosity, NetworkDeployer, ONNXLayer
 from deeploy.logging import DEFAULT_LOGGER as log
-from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
-    MemoryHierarchy, MemoryLevel
+from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryHierarchy, MemoryLevel
 from deeploy.targets.neureka.optimization_passes.memory_level_annotation_passes import AnnotateNeurekaWeightMemoryLevel
 from deeploy.targets.pulpopen.platform import PULPClusterEngine
-from deeploy.tiling import TilerDeployerWrapper
 
 
 # Mock of the Global Scheduler's inteface
@@ -105,10 +103,8 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
             AnnotateNeurekaWeightMemoryLevel(neureka_engine_name = deployer.platform.engines[0].name,
                                              weight_memory_level = weight_memory_level))
 
-    # Make the deployer memory-level aware
-    deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
+    deployer.memory_level_annotation_passes = memory_level_annotation_passes
 
-    # Make the deployer tiler aware
     # VJUNG: Create unique ID for the IO files of minimalloc and prevent conflict in case of parallel execution
     unique_params = f"{args.dumpdir}_L1{args.l1}_L2{args.l2}_{args.defaultMemLevel}_DB{args.doublebuffer}"
     test_identifier = hashlib.md5(unique_params.encode()).hexdigest()[:16]
@@ -116,14 +112,12 @@ def setup_deployer(graph: gs.Graph, memory_hierarchy: MemoryHierarchy, default_t
     if args.doublebuffer:
         assert args.defaultMemLevel in ["L3", "L2"]
         if args.defaultMemLevel == "L3":
-            deployer = TilerDeployerWrapper(deployer,
-                                            DBOnlyL3Tiler,
-                                            test_name = test_identifier,
-                                            work_dir = args.dumpdir)
+            tiler_cls = DBOnlyL3Tiler
         else:
-            deployer = TilerDeployerWrapper(deployer, DBTiler, test_name = test_identifier, work_dir = args.dumpdir)
+            tiler_cls = DBTiler
     else:
-        deployer = TilerDeployerWrapper(deployer, SBTiler, test_name = test_identifier, work_dir = args.dumpdir)
+        tiler_cls = SBTiler
+    deployer.tiler = tiler_cls(memory_hierarchy, test_name = test_identifier, work_dir = args.dumpdir)
 
     deployer.tiler.visualize_memory_alloc = args.plotMemAlloc
     deployer.tiler.memory_alloc_strategy = args.memAllocStrategy

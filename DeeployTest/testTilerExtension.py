@@ -14,9 +14,8 @@ from test_utils.testRunner import TestGeneratorArgumentParser
 from test_utils.type_mapping import infer_type_and_offset
 
 from deeploy import GlobalDefinition, NetworkDeployer, ONNXLayer, Schedule, TransientBuffer
-from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryDeployerWrapper, \
-    MemoryHierarchy, MemoryLevel
-from deeploy.tiling import TilerDeployerWrapper
+from deeploy.memory_hierarchy import AnnotateDefaultMemoryLevel, AnnotateIOMemoryLevel, MemoryHierarchy, MemoryLevel
+from deeploy.tiling import Tiler
 
 # Mock of the Global Scheduler's inteface
 # Returns a list of list of nodes instead of simply a list
@@ -160,11 +159,8 @@ def setup_deployer(memory_hierarchy: MemoryHierarchy, graph: gs.Graph) -> Networ
     # Make the platform memory-level aware
     deployer.platform.set_memory_hierarchy(memory_hierarchy,
                                            default_target_memory_level = memory_hierarchy.memory_levels["L1"])
-    # Make the deployer memory-level aware
-    deployer = MemoryDeployerWrapper(deployer, memory_level_annotation_passes)
-
-    # Make the deployer tiler aware
-    deployer = TilerDeployerWrapper(deployer)
+    deployer.memory_level_annotation_passes = memory_level_annotation_passes
+    deployer.tiler = Tiler(memory_hierarchy)
 
     deployer.front_end()
 
