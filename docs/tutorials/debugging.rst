@@ -21,14 +21,11 @@ Topology Pass
 
 The :py:class:`DebugPrint` topology pass modifies the graph by inserting print nodes either before or after specified operators. The target operator(s) can be selected using a regular expression pattern.
 
-To enable this, extend the optimization passes by adding :py:class:`DebugPrintPass`. For example, to modify the ``generic_optimizer`` in ``deeploy/targets/generic/platform.py``, you can add:
+To enable this, add :py:class:`DebugPrintPass` to the deployer's lowering passes before the front end runs, as ``DeeployTest/testDebugPrintPass.py`` does:
 
 .. code-block:: python
 
-    generic_optimizer = TopologyOptimizer([
-        # ... existing passes ...
-        DebugPrintPass(r'.*[Mm]at[Mm]ul.*', position='after'),
-    ])
+    deployer.lowering_passes.append(DebugPrintPass(r'.*[Mm]at[Mm]ul.*', position='after'))
 
 **Ensure that your platform provides a valid implementation and mapping for the ``DebugPrint`` node.**
 

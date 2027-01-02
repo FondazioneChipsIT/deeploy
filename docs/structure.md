@@ -19,13 +19,12 @@ The core abstractions and framework of Deeploy is contained in `deeploy`. The fo
 
 ## deeploy
 
-The `deeploy` folder contains the core abstractions of Deeploy. The intermediate representation (`ir`), the network deployers and the type checkers are exported from `deeploy` itself; `data_types`, `passes` and `codegen` hold the data types, the pass framework and the code transformation passes. The remainder of the folder structure contains several extensions to Deeploy's core flow, the reference backend `stdlib` and the `targets` folder, and appears as follows:
+The `deeploy` folder contains the core abstractions of Deeploy. The intermediate representation (`ir`) and the type checkers are exported from `deeploy` itself; `data_types`, `passes` and `codegen` hold the data types, the pass framework and the code transformation passes. The remainder of the folder structure contains several extensions to Deeploy's core flow, the reference backend `stdlib` and the `targets` folder, and appears as follows:
 
 ```
 deeploy
 ├── deeploy
 	├── ir
-	├── network_deployers
 	├── type_checkers
 	├── data_types
 	├── passes
@@ -99,7 +98,7 @@ deeploy
 			└── templates
 ```
 
-Where, by convention, files ending with `.py` are implementations of either classes exported from `deeploy` and `deeploy.data_types`, or of one of the extensions; most build on the `stdlib` ones. For new platform contributions, please follow this general folder structure.
+Where, by convention, files ending with `.py` are implementations of either classes exported from `deeploy` and `deeploy.data_types`, or of one of the extensions; most build on the `stdlib` ones. A target lists the passes that lower the graph for it in `platform.py` (`optimization_passes` and `layout_passes`); it needs a `deployer.py` only to change how `NetworkDeployer` binds the network or generates code, as PULPOpen does. For new platform contributions, please follow this general folder structure.
 
 ### Extensions
 
@@ -109,8 +108,8 @@ The extension folders (`engines`, `futures`, `memory_hierarchy` and `tiling`) co
 deeploy
 ├── deeploy
 	├── memory_hierarchy
+		├── code_transformation_passes
 		├── memory_levels.py
-		├── network_deployers
 		└── optimization_passes
 ```
 

@@ -41,6 +41,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - Small fixes (again) [#236](https://github.com/pulp-platform/Deeploy/pull/236)
 - REFACTOR: the wheel ships the stdlib kernels [#237](https://github.com/pulp-platform/Deeploy/pull/237)
 - Fix the deployer's ignored name [#240](https://github.com/pulp-platform/Deeploy/pull/240)
+- REFACTOR: fold the deployer and platform wrappers into `NetworkDeployer` and `DeploymentPlatform` [#245](https://github.com/pulp-platform/Deeploy/pull/245)
 
 ### Added
 - tests for Regular and DW Conv2D with 3x3 kernel
@@ -135,6 +136,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - `deeploy.tiling` internals reorganized into `constraints/`, `codegen/`, `schedule.py` (from `tiling_codegen.py`) and `tiler.py` (from `tiler_extension.py`)
 - **Breaking:** `TargetLibraries/Generic` is split. Everything moves to `stdlib_kernels/`: the common headers of the reference templates and kernels (types, macros, `SINGLE_CORE` defaults, hook declarations) are the header-only `deeployruntime`, included as `deeploy/runtime.h`; the kernels and the `PrintMatrix_*`/`PrintArray_*` helpers are `deeploystdlib` (formerly `deeploybasic`). Each platform defines `deeploy_malloc`, `deeploy_free` and `deeploy_log` in its own `utils.c`, and `DEEPLOY_GENERIC_PLATFORM` is gone
 - Chimera and SoftHier link only `deeployruntime`; SoftHier's generated code includes `DeeploySoftHierMath.h` instead of `DeeployBasicMath.h`
+- **Breaking:** `NetworkDeployer`, `DeploymentPlatform` and `Tiler` do the work of the deployer and platform wrappers, which are removed. `NetworkDeployer` takes `input_offsets` (was `SignPropDeployer`), colors the nodes with their engines when the platform has several (was `EngineColoringDeployer`), and annotates memory levels and tiles through its `memory_level_annotation_passes` and `tiler` attributes (was `NetworkDeployerWrapper`, `MemoryDeployerWrapper`, `MemoryLevelAwareDeployer`, `MemoryLevelAwareSignPropDeployer` and `TilerDeployerWrapper`). `DeploymentPlatform.set_memory_hierarchy` gives a platform its memory hierarchy (was `DeploymentPlatformWrapper`, `MemoryPlatform`, `MemoryPlatformWrapper` and their PULPOpen, GAP9, Neureka and XDNA2 subclasses). `Tiler` takes `double_buffering` and `single_buffer_levels` (was the test harness's `SBTiler`, `DBTiler` and `DBOnlyL3Tiler`). Platforms return their lowering passes from `optimization_passes()` and `layout_passes(default_channels_first)` and set their `default_channels_first`; `NetworkDeployer` no longer takes `lowering_optimizer` and keeps the passes in `lowering_passes`. The platforms' module-level `*_optimizer` objects are removed, and so are the deployers of Chimera, Cortex-M, Generic, MemPool, Neureka, Snitch, SoftHier and X-HEEP, which only set these passes.
 
 ### Fixed
 - Reject non-finite outputs in the PULPOpen/Siracusa floating-point test comparison.
