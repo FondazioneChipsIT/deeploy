@@ -42,6 +42,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - REFACTOR: the wheel ships the stdlib kernels [#237](https://github.com/pulp-platform/Deeploy/pull/237)
 - Fix the deployer's ignored name [#240](https://github.com/pulp-platform/Deeploy/pull/240)
 - REFACTOR: fold the deployer and platform wrappers into `NetworkDeployer` and `DeploymentPlatform` [#245](https://github.com/pulp-platform/Deeploy/pull/245)
+- REFACTOR: simplify the core passes, type checkers and parsers [#246](https://github.com/pulp-platform/Deeploy/pull/246)
 
 ### Added
 - tests for Regular and DW Conv2D with 3x3 kernel
@@ -137,6 +138,10 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - **Breaking:** `TargetLibraries/Generic` is split. Everything moves to `stdlib_kernels/`: the common headers of the reference templates and kernels (types, macros, `SINGLE_CORE` defaults, hook declarations) are the header-only `deeployruntime`, included as `deeploy/runtime.h`; the kernels and the `PrintMatrix_*`/`PrintArray_*` helpers are `deeploystdlib` (formerly `deeploybasic`). Each platform defines `deeploy_malloc`, `deeploy_free` and `deeploy_log` in its own `utils.c`, and `DEEPLOY_GENERIC_PLATFORM` is gone
 - Chimera and SoftHier link only `deeployruntime`; SoftHier's generated code includes `DeeploySoftHierMath.h` instead of `DeeployBasicMath.h`
 - **Breaking:** `NetworkDeployer`, `DeploymentPlatform` and `Tiler` do the work of the deployer and platform wrappers, which are removed. `NetworkDeployer` takes `input_offsets` (was `SignPropDeployer`), colors the nodes with their engines when the platform has several (was `EngineColoringDeployer`), and annotates memory levels and tiles through its `memory_level_annotation_passes` and `tiler` attributes (was `NetworkDeployerWrapper`, `MemoryDeployerWrapper`, `MemoryLevelAwareDeployer`, `MemoryLevelAwareSignPropDeployer` and `TilerDeployerWrapper`). `DeploymentPlatform.set_memory_hierarchy` gives a platform its memory hierarchy (was `DeploymentPlatformWrapper`, `MemoryPlatform`, `MemoryPlatformWrapper` and their PULPOpen, GAP9, Neureka and XDNA2 subclasses). `Tiler` takes `double_buffering` and `single_buffer_levels` (was the test harness's `SBTiler`, `DBTiler` and `DBOnlyL3Tiler`). Platforms return their lowering passes from `optimization_passes()` and `layout_passes(default_channels_first)` and set their `default_channels_first`; `NetworkDeployer` no longer takes `lowering_optimizer` and keeps the passes in `lowering_passes`. The platforms' module-level `*_optimizer` objects are removed, and so are the deployers of Chimera, Cortex-M, Generic, MemPool, Neureka, Snitch, SoftHier and X-HEEP, which only set these passes.
+- **Breaking:** `SignPropTypeChecker` moved to `deeploy.stdlib.type_checkers` and is no longer exported from `deeploy`; the `deeploy.type_checkers` package is removed. The core never uses it: every subclass is an operator type checker. It no longer repeats the checks of `NodeTypeChecker`.
+- `NetworkContainer` binds Constant nodes in `_bind_layers` instead of adding a `Constant` entry to every engine's mapping.
+- The memory-aware print and closure passes override only their buffer filter (`_get_rep_dict`, `_is_closure_argument`) instead of copying `apply`. The print passes share the base `_PrintGeneration`, `MemoryPassthroughGeneration` is a `MemoryManagementGeneration` with `emit_code = False`, and the single- and double-buffering profiling mixins share `profile_loop_statements`. Generated code is unchanged.
+- `iLayerNormParser` derives from `LayerNormParser` (it was the other way round), and `LayerNormGradParser` from `NodeParser`.
 
 ### Fixed
 - Reject non-finite outputs in the PULPOpen/Siracusa floating-point test comparison.
@@ -201,6 +206,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - SoftHier's unused `types.h` and `util.h`
 - `--enable-3x3` of `deeployRunner_tiled_siracusa_w_neureka.py`, which was never passed on (3x3 mode is the default)
 - `--num-clusters` and `--cores` of `deeployRunner_softhier.py` and the `num_clusters` CMake argument of the SoftHier tests, which no CMake file reads; SoftHier takes its core and cluster counts from the SDK's `flex_cluster_arch.h`
+- `NodeTemplate.internal_size`, which nothing called
 
 ## Release v0.2.1 (2026-02-05) [#158](https://github.com/pulp-platform/Deeploy/pull/158)
 

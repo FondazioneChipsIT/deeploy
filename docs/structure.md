@@ -19,13 +19,12 @@ The core abstractions and framework of Deeploy is contained in `deeploy`. The fo
 
 ## deeploy
 
-The `deeploy` folder contains the core abstractions of Deeploy. The intermediate representation (`ir`) and the type checkers are exported from `deeploy` itself; `data_types`, `passes` and `codegen` hold the data types, the pass framework and the code transformation passes. The remainder of the folder structure contains several extensions to Deeploy's core flow, the reference backend `stdlib` and the `targets` folder, and appears as follows:
+The `deeploy` folder contains the core abstractions of Deeploy. The intermediate representation (`ir`) is exported from `deeploy` itself; `data_types`, `passes` and `codegen` hold the data types, the pass framework and the code transformation passes. The remainder of the folder structure contains several extensions to Deeploy's core flow, the reference backend `stdlib` and the `targets` folder, and appears as follows:
 
 ```
 deeploy
 ├── deeploy
 	├── ir
-	├── type_checkers
 	├── data_types
 	├── passes
 	├── codegen
@@ -40,7 +39,7 @@ deeploy
 
 ### stdlib
 
-The `stdlib` folder is the reference backend that the targets build on: the operator parsers, layers, type checkers, templates and bindings of the Generic platform, the concrete topology passes, the reference tile constraints and the reference buffers; its templates call the C kernels in `stdlib_kernels` (see [C libraries](#c-libraries)). It is imported by area, e.g. `from deeploy.stdlib.parsers import AddParser`:
+The `stdlib` folder is the reference backend that the targets build on: the operator parsers, layers, type checkers (with their base `SignPropTypeChecker`), templates and bindings of the Generic platform, the concrete topology passes, the reference tile constraints and the reference buffers; its templates call the C kernels in `stdlib_kernels` (see [C libraries](#c-libraries)). It is imported by area, e.g. `from deeploy.stdlib.parsers import AddParser`:
 
 ```
 deeploy
