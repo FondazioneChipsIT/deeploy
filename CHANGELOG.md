@@ -195,6 +195,7 @@ This file contains the changelog for the Deeploy project. The changelog is divid
 - pre-commit no longer skips files with "runtime" in their name, only `runtime` folders.
 - Moved setuptools minimum from 42 to 77, which is the first version that accepts `pyproject.toml`'s `license = "Apache-2.0"`.
 - A deployer's `name` now prefixes the generated global names (buffers and the I/O arrays). The deployers created their `NetworkContext` without it, so every network was named `DeeployNetwork`, and the Pow template wrote the `DeeployNetwork_` prefix itself. `NetworkContext` rejects a name that is not a C identifier.
+- Snitch tiling profiling (`--profileTiling`) generates code again.
 
 ### Removed
 - removed experimental `enable3x3` flag, from Neureka Engine. Now, 3x3 mode is enabled by default.

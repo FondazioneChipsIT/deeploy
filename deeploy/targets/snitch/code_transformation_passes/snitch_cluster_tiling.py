@@ -15,18 +15,18 @@ class SnitchClusterTilingDB(DoubleBufferingTilingCodeGeneration):
     pass
 
 
+_snitch_print_cycle_difference = NodeTemplate(r"""
+printf("%s%u][Core %d] %s%u%s", ${prefixStr}, ${profileIdxVar}, snrt_global_core_idx(), "${flavorStr}", \
+${measurement}, ${suffixStr});
+""")
+
+
 class ProfilingSnitchClusterTilingSB(SingleBufferingTilingCodeGeneration, ProfilingSingleBufferingTilingMixIn):
-    _print_cycle_difference = NodeTemplate(r"""
-    printf("%s%u][Core %d] %s%u%s", ${prefixStr}, ${profileIdxVar}, snrt_global_core_idx(), "${flavorStr}", \
-    ${measurementsEnd}[${profileIdxVar}] - ${measurementsStart}[${profileIdxVar}], ${suffixStr});
-    """)
+    _print_cycle_difference = _snitch_print_cycle_difference
 
 
 class ProfilingSnitchClusterTilingDB(DoubleBufferingTilingCodeGeneration, ProfilingDoubleBufferingTilingMixIn):
-    _print_cycle_difference = NodeTemplate(r"""
-    printf("%s%u][Core %d] %s%u%s", ${prefixStr}, ${profileIdxVar}, snrt_global_core_idx(), "${flavorStr}", \
-    ${measurementsEnd}[${profileIdxVar}] - ${measurementsStart}[${profileIdxVar}], ${suffixStr});
-    """)
+    _print_cycle_difference = _snitch_print_cycle_difference
 
 
 class SnitchClusterTiling(CodeTransformationPass):
